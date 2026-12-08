@@ -391,7 +391,7 @@ export const Login = ({ onSuccess }) => {
 
                 <button type="submit" disabled={loading} className="btn btn-primary" style={{ marginTop: 4 }}>
                   <LogIn size={16} />
-                  <span>{loading ? 'Signing in...' : 'Sign In'}</span>
+                  <span>{loading ? 'Signing in (connecting to server)...' : 'Sign In'}</span>
                 </button>
               </form>
             ) : (
@@ -742,7 +742,7 @@ export const Login = ({ onSuccess }) => {
                     ? 'Doctors automatically receive an active OPD directory profile linked to their portal.'
                     : regRole === 'ROLE_HOSPITAL'
                     ? 'Hospitals can onboard connected specialist doctors directly from Hospital Operations.'
-                    : 'Administrator accounts are provisioned inside Admin Console for platform security.'}
+                    : 'To add Admin Team accounts, sign in to Admin Console (admin@medplus.com) -> Registered Accounts -> Provision Account.'}
                 </p>
 
                 <button type="submit" disabled={loading} className="btn btn-primary">
