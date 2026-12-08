@@ -29,8 +29,7 @@ export const DoctorProfileModal = ({ doctor, onClose, onBookSlot }) => {
       setLoadingSlots(true);
       setSlotsError(null);
       const res = await API.get('/api/appointments/availability', {
-        params: { doctorId: docId, date: dateStr },
-        headers: { 'Cache-Control': 'no-cache' },
+        params: { doctorId: docId, date: dateStr, _: Date.now() },
       });
       setAvailability(res.data);
     } catch (err) {

@@ -54,8 +54,7 @@ export const BookingModal = ({
       setLoadingSlots(true);
       setSlotsError(null);
       const res = await API.get('/api/appointments/availability', {
-        params: { doctorId: docId, date: dateStr },
-        headers: { 'Cache-Control': 'no-cache' },
+        params: { doctorId: docId, date: dateStr, _: Date.now() },
       });
       const data = res.data;
       setAvailability(data);
