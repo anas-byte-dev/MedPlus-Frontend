@@ -1,15 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Shield,
   Users,
-  Calendar,
   Building2,
   Stethoscope,
   Zap,
-  Terminal,
   ExternalLink,
   Search,
-  Key,
   Save,
   RefreshCw,
   Download,
@@ -18,6 +14,7 @@ import {
   CheckCircle2,
   XCircle,
   ShieldCheck,
+  Pencil,
 } from 'lucide-react';
 import API, { invalidateDoctorBootstrapCache } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -25,6 +22,7 @@ import { StatusBadge } from '../components/ui/StatusBadge';
 import { ListSkeleton } from '../components/ui/Skeleton';
 import { EmptyState, ErrorBanner } from '../components/ui/StateDisplay';
 import { Modal } from '../components/ui/Modal';
+import { LocationCascadeSelect } from '../components/ui/LocationCascadeSelect';
 import { downloadAppointmentPdf } from '../utils/downloadPdf';
 
 const GEMINI_MODELS = [
@@ -45,7 +43,13 @@ export const AdminPanel = () => {
   const [error, setError] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [busyKey, setBusyKey] = useState(null);
-  const [confirmDelete, setConfirmDelete] = useState(null); // { type: 'user'|'doctor'|'appointment'|'department', id, label }
+  const [confirmDelete, setConfirmDelete] = useState(null); // { type: 'user'|'doctor'|'appointment'|'department'|'hospital', id, label }
+  const [editingUser, setEditingUser] = useState(null);
+  const [savingUserEdit, setSavingUserEdit] = useState(false);
+  const [editUserError, setEditUserError] = useState(null);
+  const [editingDoctor, setEditingDoctor] = useState(null);
+  const [savingDoctorEdit, setSavingDoctorEdit] = useState(false);
+  const [editDoctorError, setEditDoctorError] = useState(null);
 
   const [doctorSearch, setDoctorSearch] = useState('');
   const [cityFilter, setCityFilter] = useState('ALL');
@@ -71,6 +75,8 @@ export const AdminPanel = () => {
     phone: '',
     role: 'ROLE_DOCTOR',
     hospital: '',
+    country: 'India',
+    state: 'Bihar',
     city: 'Muzaffarpur',
     specialty: 'General Medicine',
     medicalLicense: '',
@@ -122,6 +128,31 @@ export const AdminPanel = () => {
     });
     return Object.values(map).sort((a, b) => b.count - a.count);
   }, [doctors]);
+
+  const hospitalGroups = useMemo(() => {
+    const map = {};
+    doctors.forEach((d) => {
+      const name = (d.hospital || '').trim();
+      if (!name) return;
+      const key = name.toLowerCase();
+      if (!map[key]) {
+        map[key] = { name, cities: new Set(), doctorCount: 0, accounts: [] };
+      }
+      map[key].doctorCount += 1;
+      if (d.city) map[key].cities.add(d.city);
+    });
+    dbUsers
+      .filter((u) => u.role === 'ROLE_HOSPITAL' && u.hospital)
+      .forEach((u) => {
+        const name = u.hospital.trim();
+        const key = name.toLowerCase();
+        if (!map[key]) {
+          map[key] = { name, cities: new Set(), doctorCount: 0, accounts: [] };
+        }
+        map[key].accounts.push(u);
+      });
+    return Object.values(map).sort((a, b) => b.doctorCount - a.doctorCount || a.name.localeCompare(b.name));
+  }, [doctors, dbUsers]);
 
   const handleSaveApiKey = async (e) => {
     e.preventDefault();
@@ -267,6 +298,12 @@ export const AdminPanel = () => {
       } else if (type === 'department') {
         await API.delete(`/api/departments/${id}`);
         setDepartments((prev) => prev.filter((dept) => dept.id !== id));
+      } else if (type === 'hospital') {
+        await API.delete('/api/auth/admin/hospitals', {
+          params: { hospital: id, removeDoctors: true },
+        });
+        invalidateDoctorBootstrapCache();
+        await fetchAdminData();
       }
       setConfirmDelete(null);
     } catch (err) {
@@ -279,51 +316,35 @@ export const AdminPanel = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%' }}>
       <div
-        className="surface-card"
         style={{
-          padding: '20px 24px',
+          paddingBottom: 18,
+          borderBottom: '1px solid var(--border)',
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'center',
+          alignItems: 'flex-end',
           flexWrap: 'wrap',
           gap: 16,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div
-            style={{
-              width: 46,
-              height: 46,
-              borderRadius: 12,
-              backgroundColor: 'var(--warning-light)',
-              color: 'var(--warning)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <Shield size={22} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <h1 style={{ fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-                Administration Console
-              </h1>
-              <span className="badge badge-amber">Admin</span>
-            </div>
-            <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-              Network directory, appointment ledger, registered accounts, and AI service status.
-            </p>
-          </div>
+        <div>
+          <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--warning)' }}>
+            Full Administrative Authority
+          </span>
+          <h1 className="display-heading" style={{ fontSize: 'clamp(1.5rem, 2.5vw, 1.95rem)', margin: '2px 0 0' }}>
+            Administration Console
+          </h1>
+          <p style={{ fontSize: 13.5, color: 'var(--text-muted)', margin: '4px 0 0' }}>
+            Manage all hospitals, doctors, patients, user credentials, appointments, departments, and AI config.
+          </p>
         </div>
 
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {[
             { id: 'overview', label: 'Overview' },
+            { id: 'hospitals', label: `Hospitals (${hospitalGroups.length})` },
             { id: 'doctors', label: `Doctors (${doctors.length})` },
             { id: 'appointments', label: `Appointments (${appointments.length})` },
-            { id: 'users', label: `Users (${dbUsers.length})` },
+            { id: 'users', label: `Users & Credentials (${dbUsers.length})` },
             { id: 'departments', label: `Departments (${departments.length})` },
             { id: 'ai-settings', label: 'AI Settings' },
           ].map((tab) => (
@@ -343,45 +364,34 @@ export const AdminPanel = () => {
       {error && <ErrorBanner message={error} onRetry={fetchAdminData} />}
       {actionError && <ErrorBanner message={actionError} />}
 
-      <div className="kpi-stats-grid">
-        <div className="surface-card" style={{ padding: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ width: 42, height: 42, borderRadius: 10, backgroundColor: 'var(--accent-blue-light)', color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Stethoscope size={20} />
-          </div>
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Verified Doctors</div>
-            <div style={{ fontSize: 21, fontWeight: 800 }}>{doctors.length}</div>
-          </div>
+      <div
+        className="surface-card"
+        style={{
+          padding: '14px 20px',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+          gap: 14,
+        }}
+      >
+        <div>
+          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Doctors</div>
+          <div className="mono-code" style={{ fontSize: 21, fontWeight: 700 }}>{doctors.length}</div>
         </div>
-
-        <div className="surface-card" style={{ padding: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ width: 42, height: 42, borderRadius: 10, backgroundColor: 'var(--success-light)', color: 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Calendar size={20} />
-          </div>
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Total Appointments</div>
-            <div style={{ fontSize: 21, fontWeight: 800 }}>{appointments.length}</div>
-          </div>
+        <div>
+          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Hospitals / Clinics</div>
+          <div className="mono-code" style={{ fontSize: 21, fontWeight: 700 }}>{hospitalGroups.length}</div>
         </div>
-
-        <div className="surface-card" style={{ padding: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ width: 42, height: 42, borderRadius: 10, backgroundColor: 'var(--warning-light)', color: 'var(--warning)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Users size={20} />
-          </div>
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Registered Accounts</div>
-            <div style={{ fontSize: 21, fontWeight: 800 }}>{dbUsers.length}</div>
-          </div>
+        <div>
+          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Appointments</div>
+          <div className="mono-code" style={{ fontSize: 21, fontWeight: 700, color: 'var(--success)' }}>{appointments.length}</div>
         </div>
-
-        <div className="surface-card" style={{ padding: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ width: 42, height: 42, borderRadius: 10, backgroundColor: 'var(--bg-muted)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Building2 size={20} />
-          </div>
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Clinical Departments</div>
-            <div style={{ fontSize: 21, fontWeight: 800 }}>{departments.length}</div>
-          </div>
+        <div>
+          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Registered Accounts</div>
+          <div className="mono-code" style={{ fontSize: 21, fontWeight: 700, color: 'var(--accent-blue)' }}>{dbUsers.length}</div>
+        </div>
+        <div>
+          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Departments</div>
+          <div className="mono-code" style={{ fontSize: 21, fontWeight: 700 }}>{departments.length}</div>
         </div>
       </div>
 
@@ -468,6 +478,76 @@ export const AdminPanel = () => {
             </div>
           )}
 
+          {activeTab === 'hospitals' && (
+            <div className="surface-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+                <div>
+                  <h2 style={{ fontSize: 17, fontWeight: 800, margin: 0 }}>Hospitals &amp; Clinics Network</h2>
+                  <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '2px 0 0' }}>
+                    Add or remove hospitals, view hospital login emails, and see connected specialist counts.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreateUserError(null);
+                    setNewUserForm((p) => ({ ...p, role: 'ROLE_HOSPITAL' }));
+                    setShowAddUserModal(true);
+                  }}
+                  className="btn btn-primary btn-sm"
+                >
+                  <Building2 size={14} />
+                  <span>Add Hospital</span>
+                </button>
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <table className="health-table">
+                  <thead>
+                    <tr>
+                      <th>Hospital / Clinic</th>
+                      <th>Cities</th>
+                      <th>Doctors</th>
+                      <th>Hospital Login Email(s)</th>
+                      <th>Admin Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {hospitalGroups.map((hosp) => (
+                      <tr key={hosp.name}>
+                        <td style={{ fontWeight: 700 }}>{hosp.name}</td>
+                        <td style={{ fontSize: 12.5 }}>{Array.from(hosp.cities).join(', ') || '—'}</td>
+                        <td className="mono-code" style={{ fontWeight: 700 }}>{hosp.doctorCount}</td>
+                        <td>
+                          {hosp.accounts.length === 0 ? (
+                            <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>No login linked yet</span>
+                          ) : (
+                            hosp.accounts.map((acc) => (
+                              <div key={acc.id} style={{ fontSize: 12 }}>
+                                <code style={{ color: 'var(--accent-blue)' }}>{acc.email}</code>
+                              </div>
+                            ))
+                          )}
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDelete({ type: 'hospital', id: hosp.name, label: `${hosp.name} (and its ${hosp.doctorCount} linked doctor entries)` })}
+                            className="btn btn-secondary btn-sm"
+                            style={{ color: 'var(--danger)' }}
+                          >
+                            <Trash2 size={13} />
+                            <span>Remove Hospital</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'doctors' && (
             <div className="surface-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
@@ -493,9 +573,23 @@ export const AdminPanel = () => {
                     ))}
                   </select>
                 </div>
-                <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-                  Showing {filteredDoctors.length} of {doctors.length} doctors
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                    Showing {filteredDoctors.length} of {doctors.length} doctors
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreateUserError(null);
+                      setNewUserForm((p) => ({ ...p, role: 'ROLE_DOCTOR' }));
+                      setShowAddUserModal(true);
+                    }}
+                    className="btn btn-primary btn-sm"
+                  >
+                    <Stethoscope size={13} />
+                    <span>Add Doctor</span>
+                  </button>
+                </div>
               </div>
 
               <div style={{ overflowX: 'auto' }}>
@@ -535,6 +629,18 @@ export const AdminPanel = () => {
                         </td>
                         <td>
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditDoctorError(null);
+                                setEditingDoctor({ ...doc });
+                              }}
+                              className="btn btn-secondary btn-sm"
+                              title="Edit doctor details"
+                            >
+                              <Pencil size={13} />
+                              <span>Edit</span>
+                            </button>
                             <button
                               type="button"
                               disabled={busyKey === `verify-doc-${doc.id}`}
@@ -763,17 +869,31 @@ export const AdminPanel = () => {
                             <td style={{ fontSize: 12.5 }}>{u.phone || '—'}</td>
                             <td style={{ fontSize: 12.5 }}>{u.hospital || u.departmentName || '—'}</td>
                             <td>
-                              <button
-                                type="button"
-                                disabled={isSelf}
-                                onClick={() => setConfirmDelete({ type: 'user', id: u.id, label: `${u.fullName} (${u.email})` })}
-                                className="btn btn-secondary btn-sm"
-                                style={{ color: isSelf ? 'var(--text-dim)' : 'var(--danger)' }}
-                                title={isSelf ? 'Active admin session cannot delete itself' : 'Remove user account'}
-                              >
-                                <Trash2 size={13} />
-                                <span>{isSelf ? 'Current' : 'Remove'}</span>
-                              </button>
+                              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditUserError(null);
+                                    setEditingUser({ ...u, newPassword: '' });
+                                  }}
+                                  className="btn btn-secondary btn-sm"
+                                  title="Edit user or reset password"
+                                >
+                                  <Pencil size={13} />
+                                  <span>Edit / Reset PW</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isSelf}
+                                  onClick={() => setConfirmDelete({ type: 'user', id: u.id, label: `${u.fullName} (${u.email})` })}
+                                  className="btn btn-secondary btn-sm"
+                                  style={{ color: isSelf ? 'var(--text-dim)' : 'var(--danger)' }}
+                                  title={isSelf ? 'Active admin session cannot delete itself' : 'Remove user account'}
+                                >
+                                  <Trash2 size={13} />
+                                  <span>{isSelf ? 'Current' : 'Remove'}</span>
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         );
@@ -847,16 +967,11 @@ export const AdminPanel = () => {
           {activeTab === 'ai-settings' && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 20 }}>
               <div className="surface-card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div style={{ width: 42, height: 42, borderRadius: 10, backgroundColor: 'var(--warning-light)', color: 'var(--warning)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Key size={20} />
-                  </div>
-                  <div>
-                    <h2 style={{ fontSize: 16.5, fontWeight: 800, margin: 0 }}>Gemini AI Service Status</h2>
-                    <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '2px 0 0' }}>
-                      Credentials are kept server-side; only masked status is displayed.
-                    </p>
-                  </div>
+                <div>
+                  <h2 style={{ fontSize: 16.5, fontWeight: 800, margin: 0 }}>Gemini AI Service Status</h2>
+                  <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '2px 0 0' }}>
+                    Credentials are kept server-side; only masked status is displayed.
+                  </p>
                 </div>
 
                 <div style={{ padding: 14, borderRadius: 10, backgroundColor: 'var(--bg-muted)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
@@ -942,16 +1057,11 @@ export const AdminPanel = () => {
               </div>
 
               <div className="surface-card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div style={{ width: 42, height: 42, borderRadius: 10, backgroundColor: 'var(--bg-muted)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Terminal size={20} />
-                  </div>
-                  <div>
-                    <h2 style={{ fontSize: 16.5, fontWeight: 800, margin: 0 }}>API & Diagnostics</h2>
-                    <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '2px 0 0' }}>
-                      Backend endpoints and OpenAPI documentation.
-                    </p>
-                  </div>
+                <div>
+                  <h2 style={{ fontSize: 16.5, fontWeight: 800, margin: 0 }}>API &amp; Diagnostics</h2>
+                  <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '2px 0 0' }}>
+                    Backend endpoints and OpenAPI documentation.
+                  </p>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -1138,7 +1248,7 @@ export const AdminPanel = () => {
           </div>
 
           {(newUserForm.role === 'ROLE_DOCTOR' || newUserForm.role === 'ROLE_HOSPITAL') && (
-            <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+            <>
               <div>
                 <label htmlFor="adm-hosp" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
                   Hospital / Clinic {newUserForm.role === 'ROLE_HOSPITAL' ? '*' : ''}
@@ -1151,18 +1261,13 @@ export const AdminPanel = () => {
                   onChange={(e) => setNewUserForm((p) => ({ ...p, hospital: e.target.value }))}
                 />
               </div>
-              <div>
-                <label htmlFor="adm-city" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-                  City
-                </label>
-                <input
-                  id="adm-city"
-                  type="text"
-                  value={newUserForm.city}
-                  onChange={(e) => setNewUserForm((p) => ({ ...p, city: e.target.value }))}
-                />
-              </div>
-            </div>
+              <LocationCascadeSelect
+                country={newUserForm.country}
+                state={newUserForm.state}
+                city={newUserForm.city}
+                onChange={({ country, state, city }) => setNewUserForm((p) => ({ ...p, country, state, city }))}
+              />
+            </>
           )}
 
           {newUserForm.role === 'ROLE_DOCTOR' && (
@@ -1202,6 +1307,245 @@ export const AdminPanel = () => {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(editingUser)}
+        onClose={() => !savingUserEdit && setEditingUser(null)}
+        title={`Edit User & Credentials: ${editingUser?.fullName || ''}`}
+        subtitle={editingUser?.email || ''}
+      >
+        {editingUser && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSavingUserEdit(true);
+              setEditUserError(null);
+              try {
+                const payload = {
+                  fullName: editingUser.fullName,
+                  email: editingUser.email,
+                  phone: editingUser.phone,
+                  role: editingUser.role,
+                  hospital: editingUser.hospital,
+                  departmentName: editingUser.departmentName,
+                  medicalLicense: editingUser.medicalLicense,
+                  ...(editingUser.newPassword?.trim() ? { newPassword: editingUser.newPassword.trim() } : {}),
+                };
+                const res = await API.patch(`/api/auth/admin/users/${editingUser.id}`, payload);
+                setDbUsers((prev) => prev.map((u) => (u.id === editingUser.id ? res.data : u)));
+                setEditingUser(null);
+              } catch (err) {
+                setEditUserError(err.response?.data?.message || 'Unable to update user.');
+              } finally {
+                setSavingUserEdit(false);
+              }
+            }}
+            style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+          >
+            {editUserError && <ErrorBanner message={editUserError} />}
+
+            <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+              <div>
+                <label htmlFor="eu-name" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Full Name *</label>
+                <input
+                  id="eu-name"
+                  type="text"
+                  required
+                  value={editingUser.fullName || ''}
+                  onChange={(e) => setEditingUser((p) => ({ ...p, fullName: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label htmlFor="eu-email" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Login Email *</label>
+                <input
+                  id="eu-email"
+                  type="email"
+                  required
+                  value={editingUser.email || ''}
+                  onChange={(e) => setEditingUser((p) => ({ ...p, email: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+              <div>
+                <label htmlFor="eu-phone" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Phone</label>
+                <input
+                  id="eu-phone"
+                  type="tel"
+                  value={editingUser.phone || ''}
+                  onChange={(e) => setEditingUser((p) => ({ ...p, phone: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label htmlFor="eu-role" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Role</label>
+                <select
+                  id="eu-role"
+                  value={editingUser.role}
+                  disabled={currentAdmin?.id === editingUser.id}
+                  onChange={(e) => setEditingUser((p) => ({ ...p, role: e.target.value }))}
+                >
+                  <option value="ROLE_PATIENT">ROLE_PATIENT</option>
+                  <option value="ROLE_DOCTOR">ROLE_DOCTOR</option>
+                  <option value="ROLE_HOSPITAL">ROLE_HOSPITAL</option>
+                  <option value="ROLE_TRIAGE_NURSE">ROLE_TRIAGE_NURSE</option>
+                  <option value="ROLE_ADMIN">ROLE_ADMIN</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+              <div>
+                <label htmlFor="eu-hosp" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Hospital / Facility</label>
+                <input
+                  id="eu-hosp"
+                  type="text"
+                  value={editingUser.hospital || ''}
+                  onChange={(e) => setEditingUser((p) => ({ ...p, hospital: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label htmlFor="eu-lic" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>License / ID</label>
+                <input
+                  id="eu-lic"
+                  type="text"
+                  value={editingUser.medicalLicense || ''}
+                  onChange={(e) => setEditingUser((p) => ({ ...p, medicalLicense: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="eu-pw" style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4, color: 'var(--accent-blue)' }}>
+                Set / Reset Password (optional, min 6 chars)
+              </label>
+              <input
+                id="eu-pw"
+                type="password"
+                minLength={6}
+                placeholder="Leave blank to keep existing BCrypt password"
+                value={editingUser.newPassword || ''}
+                onChange={(e) => setEditingUser((p) => ({ ...p, newPassword: e.target.value }))}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
+              <button type="button" onClick={() => setEditingUser(null)} className="btn btn-secondary btn-sm">Cancel</button>
+              <button type="submit" disabled={savingUserEdit} className="btn btn-primary btn-sm">
+                <Save size={13} />
+                <span>{savingUserEdit ? 'Saving...' : 'Save Changes'}</span>
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(editingDoctor)}
+        onClose={() => !savingDoctorEdit && setEditingDoctor(null)}
+        title={`Edit Specialist: ${editingDoctor?.name || ''}`}
+        subtitle="Directory Management"
+        maxWidth={600}
+      >
+        {editingDoctor && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSavingDoctorEdit(true);
+              setEditDoctorError(null);
+              try {
+                const res = await API.patch(`/api/doctors/${editingDoctor.id}`, editingDoctor);
+                setDoctors((prev) => prev.map((d) => (d.id === editingDoctor.id ? res.data : d)));
+                invalidateDoctorBootstrapCache();
+                setEditingDoctor(null);
+              } catch (err) {
+                setEditDoctorError(err.response?.data?.message || 'Unable to update doctor.');
+              } finally {
+                setSavingDoctorEdit(false);
+              }
+            }}
+            style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+          >
+            {editDoctorError && <ErrorBanner message={editDoctorError} />}
+            <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+              <div>
+                <label htmlFor="aed-name" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Name *</label>
+                <input
+                  id="aed-name"
+                  type="text"
+                  required
+                  value={editingDoctor.name || ''}
+                  onChange={(e) => setEditingDoctor((p) => ({ ...p, name: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label htmlFor="aed-spec" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Specialty *</label>
+                <input
+                  id="aed-spec"
+                  type="text"
+                  required
+                  value={editingDoctor.specialty || ''}
+                  onChange={(e) => setEditingDoctor((p) => ({ ...p, specialty: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+              <div>
+                <label htmlFor="aed-hosp" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Hospital / Clinic *</label>
+                <input
+                  id="aed-hosp"
+                  type="text"
+                  required
+                  value={editingDoctor.hospital || ''}
+                  onChange={(e) => setEditingDoctor((p) => ({ ...p, hospital: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label htmlFor="aed-fee" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>OPD Fee (INR)</label>
+                <input
+                  id="aed-fee"
+                  type="number"
+                  min={0}
+                  value={editingDoctor.consultationFee ?? 600}
+                  onChange={(e) => setEditingDoctor((p) => ({ ...p, consultationFee: Number(e.target.value) }))}
+                />
+              </div>
+            </div>
+            <LocationCascadeSelect
+              country={editingDoctor.country || 'India'}
+              state={editingDoctor.state || ''}
+              city={editingDoctor.city || ''}
+              onChange={({ country, state, city }) => setEditingDoctor((p) => ({ ...p, country, state, city }))}
+            />
+            <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+              <div>
+                <label htmlFor="aed-days" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>OPD Days</label>
+                <input
+                  id="aed-days"
+                  type="text"
+                  value={editingDoctor.availableDays || ''}
+                  onChange={(e) => setEditingDoctor((p) => ({ ...p, availableDays: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label htmlFor="aed-slots" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>OPD Hours</label>
+                <input
+                  id="aed-slots"
+                  type="text"
+                  value={editingDoctor.availableTimeSlots || ''}
+                  onChange={(e) => setEditingDoctor((p) => ({ ...p, availableTimeSlots: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
+              <button type="button" onClick={() => setEditingDoctor(null)} className="btn btn-secondary btn-sm">Cancel</button>
+              <button type="submit" disabled={savingDoctorEdit} className="btn btn-primary btn-sm">
+                {savingDoctorEdit ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        )}
       </Modal>
     </div>
   );

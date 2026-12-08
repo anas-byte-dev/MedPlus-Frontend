@@ -8,14 +8,13 @@ import {
   AlertCircle,
   RefreshCcw,
   MailCheck,
-  ChevronDown,
-  ChevronUp,
   User,
   Stethoscope,
   Building2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { fetchDoctorBootstrap } from '../api';
+import { LocationCascadeSelect } from '../components/ui/LocationCascadeSelect';
 
 export const Login = ({ onSuccess }) => {
   const { login, register, resendVerification, loading } = useAuth();
@@ -23,7 +22,6 @@ export const Login = ({ onSuccess }) => {
   const [verificationPending, setVerificationPending] = useState(false);
   const [pendingEmail, setPendingEmail] = useState('');
   const [resendMsg, setResendMsg] = useState('');
-  const [showDemoAccounts, setShowDemoAccounts] = useState(true);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -34,6 +32,8 @@ export const Login = ({ onSuccess }) => {
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regPhone, setRegPhone] = useState('');
+  const [regCountry, setRegCountry] = useState('India');
+  const [regState, setRegState] = useState('Bihar');
   const [regCity, setRegCity] = useState('Muzaffarpur');
   const [regAddress, setRegAddress] = useState('');
   const [regLicense, setRegLicense] = useState('');
@@ -51,7 +51,6 @@ export const Login = ({ onSuccess }) => {
   const [regSlots, setRegSlots] = useState('10:00 AM - 02:00 PM');
 
   const [availableHospitals, setAvailableHospitals] = useState([]);
-  const [availableCities, setAvailableCities] = useState(['Muzaffarpur', 'Patna', 'Delhi']);
 
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -63,9 +62,6 @@ export const Login = ({ onSuccess }) => {
           if (data?.hospitals?.length) {
             setAvailableHospitals(data.hospitals);
             setRegHospital((prev) => prev || data.hospitals[0]);
-          }
-          if (data?.cities?.length) {
-            setAvailableCities(data.cities);
           }
         })
         .catch(() => {});
@@ -137,6 +133,8 @@ export const Login = ({ onSuccess }) => {
       phone: regPhone.trim(),
       role: regRole,
       hospital: resolvedHospital,
+      country: regCountry.trim(),
+      state: regState.trim(),
       city: regCity.trim(),
       address: regAddress.trim(),
       medicalLicense: regLicense.trim(),
@@ -177,19 +175,6 @@ export const Login = ({ onSuccess }) => {
     setResendMsg('');
     const res = await resendVerification(pendingEmail);
     setResendMsg(res.success ? res.message : res.error);
-  };
-
-  const handleDemoLogin = async (demoEmail, label) => {
-    setError('');
-    setSuccessMsg('');
-    setEmail(demoEmail);
-    setPassword('password123');
-    const res = await login(demoEmail, 'password123');
-    if (res.success) {
-      onSuccess?.();
-    } else {
-      setError(`Could not sign in as ${label}: ${res.error}`);
-    }
   };
 
   return (
@@ -572,20 +557,21 @@ export const Login = ({ onSuccess }) => {
                       </div>
                     </div>
 
-                    <div className="modal-form-grid-3" style={{ marginBottom: 0 }}>
-                      <div>
-                        <label htmlFor="reg-doc-city" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-                          City *
-                        </label>
-                        <select id="reg-doc-city" value={regCity} onChange={(e) => setRegCity(e.target.value)}>
-                          {availableCities.map((c) => (
-                            <option key={c} value={c}>{c}</option>
-                          ))}
-                        </select>
-                      </div>
+                    <LocationCascadeSelect
+                      country={regCountry}
+                      state={regState}
+                      city={regCity}
+                      onChange={({ country, state, city }) => {
+                        setRegCountry(country);
+                        setRegState(state);
+                        setRegCity(city);
+                      }}
+                    />
+
+                    <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
                       <div>
                         <label htmlFor="reg-doc-exp" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-                          Exp (Years)
+                          Experience (Years)
                         </label>
                         <input
                           id="reg-doc-exp"
@@ -597,7 +583,7 @@ export const Login = ({ onSuccess }) => {
                       </div>
                       <div>
                         <label htmlFor="reg-doc-fee" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-                          OPD Fee (₹)
+                          OPD Fee (INR)
                         </label>
                         <input
                           id="reg-doc-fee"
@@ -695,31 +681,28 @@ export const Login = ({ onSuccess }) => {
                       />
                     </div>
 
-                    <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
-                      <div>
-                        <label htmlFor="reg-hosp-city" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-                          City *
-                        </label>
-                        <input
-                          id="reg-hosp-city"
-                          type="text"
-                          value={regCity}
-                          onChange={(e) => setRegCity(e.target.value)}
-                          required
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor="reg-hosp-lic" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-                          Facility Registration No.
-                        </label>
-                        <input
-                          id="reg-hosp-lic"
-                          type="text"
-                          placeholder="HOSP-REG-..."
-                          value={regLicense}
-                          onChange={(e) => setRegLicense(e.target.value)}
-                        />
-                      </div>
+                    <LocationCascadeSelect
+                      country={regCountry}
+                      state={regState}
+                      city={regCity}
+                      onChange={({ country, state, city }) => {
+                        setRegCountry(country);
+                        setRegState(state);
+                        setRegCity(city);
+                      }}
+                    />
+
+                    <div>
+                      <label htmlFor="reg-hosp-lic" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                        Facility Registration No.
+                      </label>
+                      <input
+                        id="reg-hosp-lic"
+                        type="text"
+                        placeholder="HOSP-REG-..."
+                        value={regLicense}
+                        onChange={(e) => setRegLicense(e.target.value)}
+                      />
                     </div>
 
                     <div>
@@ -742,7 +725,7 @@ export const Login = ({ onSuccess }) => {
                     ? 'Doctors automatically receive an active OPD directory profile linked to their portal.'
                     : regRole === 'ROLE_HOSPITAL'
                     ? 'Hospitals can onboard connected specialist doctors directly from Hospital Operations.'
-                    : 'To add Admin Team accounts, sign in to Admin Console (admin@medplus.com) -> Registered Accounts -> Provision Account.'}
+                    : 'Clinical administrator access is managed securely outside public signup.'}
                 </p>
 
                 <button type="submit" disabled={loading} className="btn btn-primary">
@@ -750,56 +733,6 @@ export const Login = ({ onSuccess }) => {
                   <span>{loading ? 'Creating account...' : 'Create Account & Continue'}</span>
                 </button>
               </form>
-            )}
-          </div>
-
-          <div className="surface-card" style={{ padding: '14px 18px' }}>
-            <button
-              type="button"
-              onClick={() => setShowDemoAccounts((v) => !v)}
-              style={{
-                width: '100%',
-                background: 'none',
-                border: 'none',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                cursor: 'pointer',
-                color: 'var(--text-secondary)',
-                fontSize: 13,
-                fontWeight: 700,
-              }}
-            >
-              <span>One-Click Demo Logins (Patient · Doctor · Hospital · Admin)</span>
-              {showDemoAccounts ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            </button>
-
-            {showDemoAccounts && (
-              <div style={{ marginTop: 12 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  {[
-                    { email: 'patient@medplus.com', label: 'Patient' },
-                    { email: 'doctor@medplus.com', label: 'Doctor' },
-                    { email: 'hospital@medplus.com', label: 'Hospital' },
-                    { email: 'admin@medplus.com', label: 'Admin' },
-                  ].map((acc) => (
-                    <button
-                      key={acc.email}
-                      type="button"
-                      disabled={loading}
-                      onClick={() => handleDemoLogin(acc.email, acc.label)}
-                      className="btn btn-secondary btn-sm"
-                      style={{ justifyContent: 'flex-start', flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}
-                    >
-                      <span style={{ fontWeight: 700 }}>{acc.label} Portal</span>
-                      <span className="mono-code" style={{ fontSize: 11, color: 'var(--text-muted)' }}>{acc.email}</span>
-                    </button>
-                  ))}
-                </div>
-                <p className="mono-code" style={{ fontSize: 11, color: 'var(--text-dim)', margin: '8px 0 0' }}>
-                  Password for all 4 demo accounts: password123
-                </p>
-              </div>
             )}
           </div>
         </>

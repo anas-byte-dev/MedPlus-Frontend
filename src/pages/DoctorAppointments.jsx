@@ -9,6 +9,8 @@ import {
   Eye,
   FileCheck2,
   MapPin,
+  LogIn,
+  ShieldAlert,
 } from 'lucide-react';
 import API, { fetchDoctorBootstrap } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -20,6 +22,7 @@ import { BookingModal } from '../components/appointments/BookingModal';
 import { AppointmentList } from '../components/appointments/AppointmentList';
 import { DoctorCardSkeleton } from '../components/ui/Skeleton';
 import { EmptyState, ErrorBanner } from '../components/ui/StateDisplay';
+import { Modal } from '../components/ui/Modal';
 
 export const DoctorAppointments = ({ onNavigateLogin, onAppointmentBooked, hideConsultationsTab = false }) => {
   const { user, isAuthenticated } = useAuth();
@@ -33,6 +36,8 @@ export const DoctorAppointments = ({ onNavigateLogin, onAppointmentBooked, hideC
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const [selectedCountry, setSelectedCountry] = useState('');
+  const [selectedState, setSelectedState] = useState('');
   const [selectedCity, setSelectedCity] = useState('');
   const [selectedHospital, setSelectedHospital] = useState('');
   const [selectedSpecialty, setSelectedSpecialty] = useState('');
@@ -43,6 +48,7 @@ export const DoctorAppointments = ({ onNavigateLogin, onAppointmentBooked, hideC
 
   const [profileDoctor, setProfileDoctor] = useState(null);
   const [bookingContext, setBookingContext] = useState(null); // { doctor, date, slot }
+  const [authPromptDoctor, setAuthPromptDoctor] = useState(null);
 
   const [appointments, setAppointments] = useState([]);
   const [loadingAppointments, setLoadingAppointments] = useState(false);
@@ -96,16 +102,43 @@ export const DoctorAppointments = ({ onNavigateLogin, onAppointmentBooked, hideC
 
   useEffect(() => {
     setVisibleCount(8);
-  }, [selectedCity, selectedHospital, selectedSpecialty, debouncedQuery, sortBy]);
+  }, [selectedCountry, selectedState, selectedCity, selectedHospital, selectedSpecialty, debouncedQuery, sortBy]);
+
+  const derivedCountries = useMemo(() => {
+    const set = new Set(doctors.map((d) => d.country || 'India').filter(Boolean));
+    return Array.from(set).sort();
+  }, [doctors]);
+
+  const derivedStates = useMemo(() => {
+    const list = doctors
+      .filter((d) => !selectedCountry || (d.country || 'India').toLowerCase() === selectedCountry.toLowerCase())
+      .map((d) => d.state)
+      .filter(Boolean);
+    return Array.from(new Set(list)).sort();
+  }, [doctors, selectedCountry]);
+
+  const derivedCities = useMemo(() => {
+    const list = doctors
+      .filter((d) => {
+        if (selectedCountry && (d.country || 'India').toLowerCase() !== selectedCountry.toLowerCase()) return false;
+        if (selectedState && (d.state || '').toLowerCase() !== selectedState.toLowerCase()) return false;
+        return true;
+      })
+      .map((d) => d.city)
+      .filter(Boolean);
+    return Array.from(new Set(list)).sort();
+  }, [doctors, selectedCountry, selectedState]);
 
   const filteredAndSortedDoctors = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase();
     const filtered = doctors.filter((d) => {
+      if (selectedCountry && (d.country || 'India').toLowerCase() !== selectedCountry.toLowerCase()) return false;
+      if (selectedState && (d.state || '').toLowerCase() !== selectedState.toLowerCase()) return false;
       if (selectedCity && d.city?.toLowerCase() !== selectedCity.toLowerCase()) return false;
       if (selectedHospital && !d.hospital?.toLowerCase().includes(selectedHospital.toLowerCase())) return false;
       if (selectedSpecialty && !d.specialty?.toLowerCase().includes(selectedSpecialty.toLowerCase())) return false;
       if (q) {
-        const haystack = [d.name, d.specialty, d.hospital, d.city, d.address, d.qualifications]
+        const haystack = [d.name, d.specialty, d.hospital, d.country, d.state, d.city, d.address, d.qualifications]
           .filter(Boolean)
           .join(' ')
           .toLowerCase();
@@ -118,23 +151,34 @@ export const DoctorAppointments = ({ onNavigateLogin, onAppointmentBooked, hideC
       if (sortBy === 'fee-asc') return (a.consultationFee || 0) - (b.consultationFee || 0);
       if (sortBy === 'fee-desc') return (b.consultationFee || 0) - (a.consultationFee || 0);
       if (sortBy === 'name') return (a.name || '').localeCompare(b.name || '');
-      // Default: seniority / experienceYears desc, then alphabetical
       const expDiff = (b.experienceYears || 0) - (a.experienceYears || 0);
       if (expDiff !== 0) return expDiff;
       return (a.name || '').localeCompare(b.name || '');
     });
-  }, [doctors, selectedCity, selectedHospital, selectedSpecialty, debouncedQuery, sortBy]);
+  }, [doctors, selectedCountry, selectedState, selectedCity, selectedHospital, selectedSpecialty, debouncedQuery, sortBy]);
 
   const displayedDoctors = filteredAndSortedDoctors.slice(0, visibleCount);
-  const hasActiveFilters = Boolean(selectedCity || selectedHospital || selectedSpecialty || searchQuery);
+  const hasActiveFilters = Boolean(selectedCountry || selectedState || selectedCity || selectedHospital || selectedSpecialty || searchQuery);
 
   const handleClearFilters = () => {
+    setSelectedCountry('');
+    setSelectedState('');
     setSelectedCity('');
     setSelectedHospital('');
     setSelectedSpecialty('');
     setSearchQuery('');
     setSortBy('experience');
     setVisibleCount(8);
+  };
+
+  const handleRequestBooking = (doc, date = null, slot = null) => {
+    if (!isAuthenticated) {
+      setProfileDoctor(null);
+      setAuthPromptDoctor(doc);
+      return;
+    }
+    setProfileDoctor(null);
+    setBookingContext({ doctor: doc, date, slot });
   };
 
   const quickSpecialties = useMemo(() => specialties.slice(0, 5), [specialties]);
@@ -145,6 +189,10 @@ export const DoctorAppointments = ({ onNavigateLogin, onAppointmentBooked, hideC
       style={hideConsultationsTab ? { padding: '8px 0 24px', maxWidth: 'none' } : undefined}
     >
       <DoctorFilters
+        selectedCountry={selectedCountry}
+        setSelectedCountry={setSelectedCountry}
+        selectedState={selectedState}
+        setSelectedState={setSelectedState}
         selectedCity={selectedCity}
         setSelectedCity={setSelectedCity}
         selectedHospital={selectedHospital}
@@ -153,9 +201,10 @@ export const DoctorAppointments = ({ onNavigateLogin, onAppointmentBooked, hideC
         setSelectedSpecialty={setSelectedSpecialty}
         sortBy={sortBy}
         setSortBy={setSortBy}
-        cities={cities}
+        countries={derivedCountries}
+        states={derivedStates}
+        cities={derivedCities.length > 0 ? derivedCities : cities}
         cityCounts={cityCounts}
-        totalDoctors={doctors.length}
         hospitals={hospitals}
         specialties={specialties}
         hasActiveFilters={hasActiveFilters}
@@ -238,7 +287,7 @@ export const DoctorAppointments = ({ onNavigateLogin, onAppointmentBooked, hideC
                   key={doctor.id}
                   doctor={doctor}
                   onViewProfile={(doc) => setProfileDoctor(doc)}
-                  onBook={(doc) => setBookingContext({ doctor: doc, date: null, slot: null })}
+                  onBook={(doc) => handleRequestBooking(doc)}
                 />
               ))}
             </div>
@@ -441,11 +490,43 @@ export const DoctorAppointments = ({ onNavigateLogin, onAppointmentBooked, hideC
       <DoctorProfileModal
         doctor={profileDoctor}
         onClose={() => setProfileDoctor(null)}
-        onBookSlot={(doc, date, slot) => {
-          setProfileDoctor(null);
-          setBookingContext({ doctor: doc, date, slot });
-        }}
+        onBookSlot={(doc, date, slot) => handleRequestBooking(doc, date, slot)}
       />
+
+      <Modal
+        open={Boolean(authPromptDoctor)}
+        onClose={() => setAuthPromptDoctor(null)}
+        title="Sign In Required to Book"
+        subtitle={authPromptDoctor ? `${authPromptDoctor.name} · ${authPromptDoctor.hospital}` : 'OPD Reservation'}
+        maxWidth={460}
+      >
+        {authPromptDoctor && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+              <ShieldAlert size={22} color="var(--accent-blue)" style={{ flexShrink: 0, marginTop: 2 }} />
+              <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.55 }}>
+                To protect OPD slot integrity, please sign in or create an account (<strong>Patient</strong>, <strong>Doctor</strong>, or <strong>Hospital</strong>) before booking an appointment. You can still browse all specialists or use <strong>Track Pass</strong> without logging in.
+              </p>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button type="button" onClick={() => setAuthPromptDoctor(null)} className="btn btn-secondary btn-sm">
+                Continue Browsing
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthPromptDoctor(null);
+                  onNavigateLogin?.();
+                }}
+                className="btn btn-primary btn-sm"
+              >
+                <LogIn size={14} />
+                <span>Sign In / Register</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <BookingModal
         doctor={bookingContext?.doctor || null}

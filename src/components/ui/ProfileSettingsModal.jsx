@@ -4,6 +4,7 @@ import API, { invalidateDoctorBootstrapCache } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { Modal } from './Modal';
 import { ErrorBanner } from './StateDisplay';
+import { LocationCascadeSelect } from './LocationCascadeSelect';
 
 export const ProfileSettingsModal = ({ open, onClose, onSaved }) => {
   const { user, isDoctor, isHospital, updateUserLocal } = useAuth();
@@ -21,6 +22,8 @@ export const ProfileSettingsModal = ({ open, onClose, onSaved }) => {
     specialty: '',
     qualifications: '',
     designation: '',
+    country: 'India',
+    state: '',
     city: '',
     address: '',
     experienceYears: '',
@@ -47,6 +50,8 @@ export const ProfileSettingsModal = ({ open, onClose, onSaved }) => {
           specialty: d.specialty || u.departmentName || '',
           qualifications: d.qualifications || '',
           designation: d.designation || '',
+          country: d.country || 'India',
+          state: d.state || '',
           city: d.city || '',
           address: d.address || '',
           experienceYears: d.experienceYears ?? '',
@@ -85,6 +90,8 @@ export const ProfileSettingsModal = ({ open, onClose, onSaved }) => {
               specialty: form.specialty,
               qualifications: form.qualifications,
               designation: form.designation,
+              country: form.country,
+              state: form.state,
               city: form.city,
               address: form.address,
               experienceYears: form.experienceYears !== '' ? Number(form.experienceYears) : null,
@@ -173,9 +180,20 @@ export const ProfileSettingsModal = ({ open, onClose, onSaved }) => {
           {(isDoctor || isHospital) && (
             <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
               <div>
-                <label htmlFor="prof-hosp" style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>
-                  Hospital / Clinic Name
-                </label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <label htmlFor="prof-hosp" style={{ fontSize: 12, fontWeight: 700 }}>
+                    Hospital / Clinic Name
+                  </label>
+                  {isDoctor && (
+                    <button
+                      type="button"
+                      onClick={() => setForm((p) => ({ ...p, hospital: `Independent Clinic (${p.city || 'OPD'})` }))}
+                      style={{ background: 'none', border: 'none', color: 'var(--accent-blue)', fontSize: 11, fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                    >
+                      Detach / Switch to Independent
+                    </button>
+                  )}
+                </div>
                 <input
                   id="prof-hosp"
                   type="text"
@@ -225,18 +243,15 @@ export const ProfileSettingsModal = ({ open, onClose, onSaved }) => {
                 </div>
               </div>
 
-              <div className="modal-form-grid-3" style={{ marginBottom: 0 }}>
-                <div>
-                  <label htmlFor="prof-city" style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>
-                    City
-                  </label>
-                  <input
-                    id="prof-city"
-                    type="text"
-                    value={form.city}
-                    onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))}
-                  />
-                </div>
+              <LocationCascadeSelect
+                country={form.country}
+                state={form.state}
+                city={form.city}
+                required={false}
+                onChange={({ country, state, city }) => setForm((p) => ({ ...p, country, state, city }))}
+              />
+
+              <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
                 <div>
                   <label htmlFor="prof-exp" style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>
                     Experience (Yrs)

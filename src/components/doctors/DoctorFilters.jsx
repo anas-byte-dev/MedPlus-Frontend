@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
-import { SlidersHorizontal, RotateCcw, ChevronDown, ChevronUp } from 'lucide-react';
+import { SlidersHorizontal, RotateCcw, ChevronDown, ChevronUp, LocateFixed, Loader2 } from 'lucide-react';
 
 export const DoctorFilters = ({
+  selectedCountry,
+  setSelectedCountry,
+  selectedState,
+  setSelectedState,
   selectedCity,
   setSelectedCity,
   selectedHospital,
@@ -10,91 +14,171 @@ export const DoctorFilters = ({
   setSelectedSpecialty,
   sortBy,
   setSortBy,
+  countries,
+  states,
   cities,
   cityCounts,
-  totalDoctors,
   hospitals,
   specialties,
   hasActiveFilters,
   onClearFilters,
 }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [detectingLoc, setDetectingLoc] = useState(false);
+  const [locNotice, setLocNotice] = useState('');
+
+  const handleDetectLocation = () => {
+    if (!navigator.geolocation) {
+      setLocNotice('Browser geolocation is unavailable.');
+      return;
+    }
+    setDetectingLoc(true);
+    setLocNotice('');
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { latitude, longitude } = pos.coords;
+          const res = await fetch(
+            `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`
+          );
+          if (!res.ok) throw new Error('Reverse geocode error');
+          const geo = await res.json();
+          const detectedCountry = geo.countryName || '';
+          const detectedState = geo.principalSubdivision || '';
+          const detectedCity = geo.city || geo.locality || '';
+
+          const matchCountry = countries.find((c) => c.toLowerCase() === detectedCountry.toLowerCase()) || '';
+          if (matchCountry) {
+            setSelectedCountry(matchCountry);
+          }
+          if (detectedState) {
+            setSelectedState(detectedState);
+          }
+          if (detectedCity) {
+            setSelectedCity(detectedCity);
+          }
+          setLocNotice(
+            [detectedCity, detectedState, detectedCountry].filter(Boolean).join(', ') || 'Location detected.'
+          );
+        } catch {
+          setLocNotice('Unable to resolve live GPS location. Choose Country, State, and City manually.');
+        } finally {
+          setDetectingLoc(false);
+        }
+      },
+      () => {
+        setLocNotice('Location permission denied.');
+        setDetectingLoc(false);
+      },
+      { timeout: 10000 }
+    );
+  };
 
   const filterControls = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div>
-        <div
-          style={{
-            fontSize: 11,
-            fontWeight: 700,
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
-            color: 'var(--text-muted)',
-            marginBottom: 8,
-          }}
-        >
-          City / OPD Network
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }} role="radiogroup" aria-label="Filter by city">
-          <button
-            type="button"
-            role="radio"
-            aria-checked={selectedCity === ''}
-            onClick={() => setSelectedCity('')}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+          <span
             style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              width: '100%',
-              padding: '7px 10px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid',
-              borderColor: selectedCity === '' ? 'var(--primary)' : 'transparent',
-              backgroundColor: selectedCity === '' ? 'var(--accent-blue-light)' : 'transparent',
-              color: selectedCity === '' ? 'var(--accent-blue)' : 'var(--text-secondary)',
-              fontSize: 13,
-              fontWeight: selectedCity === '' ? 700 : 500,
-              cursor: 'pointer',
-              textAlign: 'left',
+              fontSize: 11,
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.06em',
+              color: 'var(--text-muted)',
             }}
           >
-            <span>All Locations</span>
-            <span className="mono-code" style={{ fontSize: 11.5 }}>{totalDoctors}</span>
+            Location Cascade
+          </span>
+          <button
+            type="button"
+            onClick={handleDetectLocation}
+            disabled={detectingLoc}
+            className="btn btn-secondary btn-sm"
+            style={{ padding: '3px 8px', fontSize: 11 }}
+          >
+            {detectingLoc ? <Loader2 size={11} className="spin" /> : <LocateFixed size={11} />}
+            <span>{detectingLoc ? 'Detecting' : 'Live GPS'}</span>
           </button>
+        </div>
 
-          {cities.map((city) => {
-            const active = selectedCity === city;
-            return (
-              <button
-                key={city}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => setSelectedCity(city)}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  width: '100%',
-                  padding: '7px 10px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid',
-                  borderColor: active ? 'var(--primary)' : 'transparent',
-                  backgroundColor: active ? 'var(--accent-blue-light)' : 'transparent',
-                  color: active ? 'var(--accent-blue)' : 'var(--text-secondary)',
-                  fontSize: 13,
-                  fontWeight: active ? 700 : 500,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-              >
-                <span>{city}</span>
-                {cityCounts?.[city] != null && (
-                  <span className="mono-code" style={{ fontSize: 11.5 }}>{cityCounts[city]}</span>
-                )}
-              </button>
-            );
-          })}
+        {locNotice && (
+          <div style={{ fontSize: 11.5, color: 'var(--accent-blue)', fontWeight: 600 }}>
+            Detected: {locNotice}
+          </div>
+        )}
+
+        <div>
+          <label
+            htmlFor="filter-country"
+            style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 4 }}
+          >
+            1. Country
+          </label>
+          <select
+            id="filter-country"
+            value={selectedCountry}
+            onChange={(e) => {
+              setSelectedCountry(e.target.value);
+              setSelectedState('');
+              setSelectedCity('');
+            }}
+          >
+            <option value="">All Countries ({countries.length})</option>
+            {countries.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor="filter-state"
+            style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 4 }}
+          >
+            2. State / Province
+          </label>
+          <select
+            id="filter-state"
+            value={selectedState}
+            disabled={!selectedCountry}
+            onChange={(e) => {
+              setSelectedState(e.target.value);
+              setSelectedCity('');
+            }}
+          >
+            <option value="">{!selectedCountry ? 'Select Country first' : `All States (${states.length})`}</option>
+            {selectedState && !states.some((s) => s.toLowerCase() === selectedState.toLowerCase()) && (
+              <option value={selectedState}>{selectedState}</option>
+            )}
+            {states.map((s) => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor="filter-city"
+            style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 4 }}
+          >
+            3. City
+          </label>
+          <select
+            id="filter-city"
+            value={selectedCity}
+            disabled={!selectedState}
+            onChange={(e) => setSelectedCity(e.target.value)}
+          >
+            <option value="">{!selectedState ? 'Select State first' : `All Cities (${cities.length})`}</option>
+            {selectedCity && !cities.some((c) => c.toLowerCase() === selectedCity.toLowerCase()) && (
+              <option value={selectedCity}>{selectedCity}</option>
+            )}
+            {cities.map((city) => (
+              <option key={city} value={city}>
+                {city} {cityCounts?.[city] != null ? `(${cityCounts[city]})` : ''}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -182,7 +266,10 @@ export const DoctorFilters = ({
       {hasActiveFilters && (
         <button
           type="button"
-          onClick={onClearFilters}
+          onClick={() => {
+            setLocNotice('');
+            onClearFilters();
+          }}
           className="btn btn-secondary btn-sm"
           style={{ width: '100%' }}
         >
@@ -212,12 +299,12 @@ export const DoctorFilters = ({
         </button>
       </div>
 
-      <div className="desktop-only" style={{ flexDirection: 'column', gap: 16 }}>
+      <div className="desktop-only" style={{ flexDirection: 'column', gap: 14 }}>
         {filterControls}
       </div>
 
       {mobileOpen && (
-        <div className="mobile-only" style={{ flexDirection: 'column', gap: 16 }}>
+        <div className="mobile-only" style={{ flexDirection: 'column', gap: 14 }}>
           {filterControls}
         </div>
       )}

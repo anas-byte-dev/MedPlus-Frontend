@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Building2,
   Stethoscope,
   Calendar,
   Plus,
@@ -11,6 +10,10 @@ import {
   Bed,
   Download,
   UserCog,
+  Pencil,
+  Trash2,
+  CheckCircle2,
+  XCircle,
 } from 'lucide-react';
 import API, { invalidateDoctorBootstrapCache } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -19,6 +22,7 @@ import { ListSkeleton } from '../components/ui/Skeleton';
 import { EmptyState, ErrorBanner } from '../components/ui/StateDisplay';
 import { Modal } from '../components/ui/Modal';
 import { ProfileSettingsModal } from '../components/ui/ProfileSettingsModal';
+import { LocationCascadeSelect } from '../components/ui/LocationCascadeSelect';
 import { downloadAppointmentPdf } from '../utils/downloadPdf';
 
 export const HospitalPanel = () => {
@@ -33,12 +37,18 @@ export const HospitalPanel = () => {
   const [error, setError] = useState(null);
 
   const [showAddDoctorModal, setShowAddDoctorModal] = useState(false);
+  const [editingDoctor, setEditingDoctor] = useState(null);
+  const [savingDoctorEdit, setSavingDoctorEdit] = useState(false);
+  const [editError, setEditError] = useState(null);
+  const [busyAptId, setBusyAptId] = useState(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [addingDoctor, setAddingDoctor] = useState(false);
   const [addError, setAddError] = useState(null);
   const [doctorForm, setDoctorForm] = useState({
     name: '',
     specialty: 'General Medicine',
+    country: 'India',
+    state: 'Bihar',
     city: 'Muzaffarpur',
     hospital: hospitalName,
     address: '',
@@ -94,6 +104,8 @@ export const HospitalPanel = () => {
           password: doctorForm.loginPassword,
           role: 'ROLE_DOCTOR',
           hospital: user?.hospital || doctorForm.hospital || 'Hospital Medical Center',
+          country: doctorForm.country,
+          state: doctorForm.state,
           city: doctorForm.city,
           address: doctorForm.address,
           specialty: doctorForm.specialty,
@@ -120,6 +132,8 @@ export const HospitalPanel = () => {
       setDoctorForm({
         name: '',
         specialty: 'General Medicine',
+        country: 'India',
+        state: 'Bihar',
         city: 'Muzaffarpur',
         hospital: hospitalName,
         address: '',
@@ -136,6 +150,57 @@ export const HospitalPanel = () => {
       setAddError(err.response?.data?.message || 'Failed to register specialist doctor.');
     } finally {
       setAddingDoctor(false);
+    }
+  };
+
+  const handleRemoveDoctor = async (doc) => {
+    if (!window.confirm(`Remove ${doc.name} from ${hospitalName}?`)) return;
+    try {
+      await API.delete(`/api/doctors/${doc.id}`);
+      setDoctors((prev) => prev.filter((d) => d.id !== doc.id));
+      invalidateDoctorBootstrapCache();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to remove doctor.');
+    }
+  };
+
+  const handleSaveDoctorEdit = async (e) => {
+    e.preventDefault();
+    if (!editingDoctor) return;
+    setSavingDoctorEdit(true);
+    setEditError(null);
+    try {
+      const res = await API.patch(`/api/doctors/${editingDoctor.id}`, {
+        name: editingDoctor.name,
+        specialty: editingDoctor.specialty,
+        qualifications: editingDoctor.qualifications,
+        consultationFee: Number(editingDoctor.consultationFee || 600),
+        availableDays: editingDoctor.availableDays,
+        availableTimeSlots: editingDoctor.availableTimeSlots,
+        address: editingDoctor.address,
+        country: editingDoctor.country || 'India',
+        state: editingDoctor.state || '',
+        city: editingDoctor.city,
+      });
+      setDoctors((prev) => prev.map((d) => (d.id === editingDoctor.id ? res.data : d)));
+      invalidateDoctorBootstrapCache();
+      setEditingDoctor(null);
+    } catch (err) {
+      setEditError(err.response?.data?.message || 'Failed to update doctor.');
+    } finally {
+      setSavingDoctorEdit(false);
+    }
+  };
+
+  const handleHospitalAptStatus = async (aptId, nextStatus) => {
+    setBusyAptId(aptId);
+    try {
+      const res = await API.patch(`/api/appointments/${aptId}/status`, { status: nextStatus });
+      setAppointments((prev) => prev.map((a) => (a.id === aptId ? res.data : a)));
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to update consultation status.');
+    } finally {
+      setBusyAptId(null);
     }
   };
 
@@ -157,41 +222,26 @@ export const HospitalPanel = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%' }}>
       <div
-        className="surface-card"
         style={{
-          padding: '20px 22px',
+          paddingBottom: 18,
+          borderBottom: '1px solid var(--border)',
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'center',
+          alignItems: 'flex-end',
           flexWrap: 'wrap',
           gap: 16,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div
-            style={{
-              width: 46,
-              height: 46,
-              borderRadius: 12,
-              backgroundColor: 'var(--accent-blue-light)',
-              color: 'var(--accent-blue)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <Building2 size={22} />
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+            <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--accent-blue)' }}>
+              Hospital Operations Console
+            </span>
           </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <h1 style={{ fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>{hospitalName}</h1>
-              <span className="badge badge-blue">Hospital Operations</span>
-            </div>
-            <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-              Manage facility doctors, monitor scheduled consultations, and inspect clinical bed capacity.
-            </p>
-          </div>
+          <h1 className="display-heading" style={{ fontSize: 'clamp(1.5rem, 2.5vw, 1.95rem)', margin: 0 }}>{hospitalName}</h1>
+          <p style={{ fontSize: 13.5, color: 'var(--text-muted)', margin: '4px 0 0' }}>
+            Onboard or remove facility doctors, manage OPD consultations, and inspect clinical bed capacity.
+          </p>
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -306,11 +356,35 @@ export const HospitalPanel = () => {
                     </div>
                   </div>
 
-                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                    <div style={{ fontSize: 11, color: 'var(--text-dim)', textTransform: 'uppercase' }}>OPD Fee</div>
-                    <strong className="mono-code" style={{ fontSize: 16, color: 'var(--success)' }}>
-                      ₹{doc.consultationFee || 600}
-                    </strong>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, flexShrink: 0 }}>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: 11, color: 'var(--text-dim)', textTransform: 'uppercase' }}>OPD Fee</div>
+                      <strong className="mono-code" style={{ fontSize: 16, color: 'var(--success)' }}>
+                        ₹{doc.consultationFee || 600}
+                      </strong>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditError(null);
+                          setEditingDoctor({ ...doc });
+                        }}
+                        className="btn btn-secondary btn-sm"
+                      >
+                        <Pencil size={12} />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveDoctor(doc)}
+                        className="btn btn-secondary btn-sm"
+                        style={{ color: 'var(--danger)' }}
+                      >
+                        <Trash2 size={12} />
+                        <span>Remove</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -374,10 +448,36 @@ export const HospitalPanel = () => {
                       </td>
                       <td><StatusBadge status={apt.status} /></td>
                       <td>
-                        <button type="button" onClick={() => downloadAppointmentPdf(apt)} className="btn btn-secondary btn-sm">
-                          <Download size={13} />
-                          <span>PDF</span>
-                        </button>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {apt.status === 'CONFIRMED' && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={busyAptId === apt.id}
+                                onClick={() => handleHospitalAptStatus(apt.id, 'COMPLETED')}
+                                className="btn btn-secondary btn-sm"
+                                style={{ color: 'var(--success)' }}
+                                title="Mark Completed"
+                              >
+                                <CheckCircle2 size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyAptId === apt.id}
+                                onClick={() => handleHospitalAptStatus(apt.id, 'CANCELLED')}
+                                className="btn btn-secondary btn-sm"
+                                style={{ color: 'var(--danger)' }}
+                                title="Cancel & Reopen Slot"
+                              >
+                                <XCircle size={13} />
+                              </button>
+                            </>
+                          )}
+                          <button type="button" onClick={() => downloadAppointmentPdf(apt)} className="btn btn-secondary btn-sm">
+                            <Download size={13} />
+                            <span>PDF</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -452,34 +552,26 @@ export const HospitalPanel = () => {
             />
           </div>
 
-          <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
-            <div>
-              <label htmlFor="doc-spec" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-                Specialty *
-              </label>
-              <input
-                id="doc-spec"
-                type="text"
-                placeholder="e.g. Cardiology"
-                value={doctorForm.specialty}
-                onChange={(e) => setDoctorForm({ ...doctorForm, specialty: e.target.value })}
-                required
-              />
-            </div>
-
-            <div>
-              <label htmlFor="doc-city" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-                City *
-              </label>
-              <input
-                id="doc-city"
-                type="text"
-                value={doctorForm.city}
-                onChange={(e) => setDoctorForm({ ...doctorForm, city: e.target.value })}
-                required
-              />
-            </div>
+          <div>
+            <label htmlFor="doc-spec" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+              Specialty *
+            </label>
+            <input
+              id="doc-spec"
+              type="text"
+              placeholder="e.g. Cardiology"
+              value={doctorForm.specialty}
+              onChange={(e) => setDoctorForm({ ...doctorForm, specialty: e.target.value })}
+              required
+            />
           </div>
+
+          <LocationCascadeSelect
+            country={doctorForm.country}
+            state={doctorForm.state}
+            city={doctorForm.city}
+            onChange={({ country, state, city }) => setDoctorForm((p) => ({ ...p, country, state, city }))}
+          />
 
           <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
             <div>
@@ -591,6 +683,94 @@ export const HospitalPanel = () => {
       </Modal>
 
       <ProfileSettingsModal open={showProfileModal} onClose={() => setShowProfileModal(false)} />
+
+      <Modal
+        open={Boolean(editingDoctor)}
+        onClose={() => !savingDoctorEdit && setEditingDoctor(null)}
+        title={`Edit ${editingDoctor?.name || 'Specialist'}`}
+        subtitle={hospitalName}
+      >
+        {editingDoctor && (
+          <form onSubmit={handleSaveDoctorEdit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {editError && <ErrorBanner message={editError} />}
+            <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+              <div>
+                <label htmlFor="ed-doc-name" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Name *</label>
+                <input
+                  id="ed-doc-name"
+                  type="text"
+                  required
+                  value={editingDoctor.name || ''}
+                  onChange={(e) => setEditingDoctor((p) => ({ ...p, name: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label htmlFor="ed-doc-spec" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Specialty *</label>
+                <input
+                  id="ed-doc-spec"
+                  type="text"
+                  required
+                  value={editingDoctor.specialty || ''}
+                  onChange={(e) => setEditingDoctor((p) => ({ ...p, specialty: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+              <div>
+                <label htmlFor="ed-doc-qual" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Qualifications</label>
+                <input
+                  id="ed-doc-qual"
+                  type="text"
+                  value={editingDoctor.qualifications || ''}
+                  onChange={(e) => setEditingDoctor((p) => ({ ...p, qualifications: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label htmlFor="ed-doc-fee" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>OPD Fee (₹)</label>
+                <input
+                  id="ed-doc-fee"
+                  type="number"
+                  min={0}
+                  value={editingDoctor.consultationFee ?? 600}
+                  onChange={(e) => setEditingDoctor((p) => ({ ...p, consultationFee: Number(e.target.value) }))}
+                />
+              </div>
+            </div>
+            <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+              <div>
+                <label htmlFor="ed-doc-days" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Available Days</label>
+                <input
+                  id="ed-doc-days"
+                  type="text"
+                  value={editingDoctor.availableDays || ''}
+                  onChange={(e) => setEditingDoctor((p) => ({ ...p, availableDays: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label htmlFor="ed-doc-slots" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>OPD Hours</label>
+                <input
+                  id="ed-doc-slots"
+                  type="text"
+                  value={editingDoctor.availableTimeSlots || ''}
+                  onChange={(e) => setEditingDoctor((p) => ({ ...p, availableTimeSlots: e.target.value }))}
+                />
+              </div>
+            </div>
+            <LocationCascadeSelect
+              country={editingDoctor.country || 'India'}
+              state={editingDoctor.state || ''}
+              city={editingDoctor.city || ''}
+              onChange={({ country, state, city }) => setEditingDoctor((p) => ({ ...p, country, state, city }))}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
+              <button type="button" onClick={() => setEditingDoctor(null)} className="btn btn-secondary btn-sm">Cancel</button>
+              <button type="submit" disabled={savingDoctorEdit} className="btn btn-primary btn-sm">
+                {savingDoctorEdit ? 'Saving...' : 'Save Doctor'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 };

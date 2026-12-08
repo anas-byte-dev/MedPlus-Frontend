@@ -11,6 +11,8 @@ import {
   Download,
   AlertCircle,
   UserCog,
+  UserPlus,
+  Trash2,
 } from 'lucide-react';
 import API from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -18,6 +20,7 @@ import { StatusBadge } from '../components/ui/StatusBadge';
 import { ListSkeleton } from '../components/ui/Skeleton';
 import { EmptyState, ErrorBanner } from '../components/ui/StateDisplay';
 import { ProfileSettingsModal } from '../components/ui/ProfileSettingsModal';
+import { BookingModal } from '../components/appointments/BookingModal';
 import { downloadAppointmentPdf } from '../utils/downloadPdf';
 
 export const DoctorPanel = () => {
@@ -30,6 +33,8 @@ export const DoctorPanel = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [myDoctor, setMyDoctor] = useState(null);
+  const [showWalkInModal, setShowWalkInModal] = useState(false);
 
   const fetchDoctorAppointments = async () => {
     setLoading(true);
@@ -47,7 +52,23 @@ export const DoctorPanel = () => {
 
   useEffect(() => {
     fetchDoctorAppointments();
+    API.get('/api/auth/profile')
+      .then((res) => setMyDoctor(res.data?.doctor || null))
+      .catch(() => {});
   }, [user]);
+
+  const handleDeleteAppointment = async (id) => {
+    setUpdatingId(id);
+    setActionError(null);
+    try {
+      await API.delete(`/api/appointments/${id}`);
+      setAppointments((prev) => prev.filter((a) => a.id !== id));
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Could not remove appointment from your OPD queue.');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
 
   const handleUpdateStatus = async (id, newStatus) => {
     setUpdatingId(id);
@@ -107,6 +128,12 @@ export const DoctorPanel = () => {
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {myDoctor && (
+            <button type="button" onClick={() => setShowWalkInModal(true)} className="btn btn-primary btn-sm">
+              <UserPlus size={14} />
+              <span>Add Patient</span>
+            </button>
+          )}
           <button type="button" onClick={() => setShowProfileModal(true)} className="btn btn-secondary btn-sm">
             <UserCog size={14} />
             <span>Edit OPD Details</span>
@@ -286,6 +313,17 @@ export const DoctorPanel = () => {
                     <Download size={13} />
                     <span>PDF Slip</span>
                   </button>
+                  <button
+                    type="button"
+                    disabled={updatingId === apt.id}
+                    onClick={() => handleDeleteAppointment(apt.id)}
+                    className="btn btn-secondary btn-sm"
+                    style={{ color: 'var(--danger)' }}
+                    title="Remove appointment from OPD queue"
+                  >
+                    <Trash2 size={13} />
+                    <span>Remove</span>
+                  </button>
                 </div>
               </div>
             ))}
@@ -293,7 +331,20 @@ export const DoctorPanel = () => {
         )}
       </div>
 
-      <ProfileSettingsModal open={showProfileModal} onClose={() => setShowProfileModal(false)} />
+      <ProfileSettingsModal
+        open={showProfileModal}
+        onClose={() => setShowProfileModal(false)}
+        onSaved={(data) => {
+          if (data?.doctor) setMyDoctor(data.doctor);
+        }}
+      />
+
+      <BookingModal
+        doctor={showWalkInModal ? myDoctor : null}
+        user={null}
+        onClose={() => setShowWalkInModal(false)}
+        onBooked={() => fetchDoctorAppointments()}
+      />
     </div>
   );
 };

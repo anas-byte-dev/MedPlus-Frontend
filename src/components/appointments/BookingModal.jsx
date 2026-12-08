@@ -127,6 +127,11 @@ export const BookingModal = ({
       setError('Please enter a valid 10-digit mobile phone number.');
       return;
     }
+    const hasAuthToken = Boolean(localStorage.getItem('medpulse_token') || localStorage.getItem('medplus_token'));
+    if (!hasAuthToken) {
+      setError('Please sign in or register an account before confirming an OPD booking.');
+      return;
+    }
     if (!formData.appointmentDate || formData.appointmentDate < todayIST) {
       setError('Please choose today or a future appointment date.');
       return;
