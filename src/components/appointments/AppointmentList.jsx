@@ -36,11 +36,16 @@ export const AppointmentList = ({
   const [cancellingId, setCancellingId] = useState(null);
   const [cancelError, setCancelError] = useState(null);
 
-  // Guest Reference Lookup
+  // Guest Reference Lookup & Guest Cancellation
   const [refInput, setRefInput] = useState('');
   const [refLoading, setRefLoading] = useState(false);
   const [refError, setRefError] = useState(null);
   const [lookedUpApt, setLookedUpApt] = useState(null);
+  const [guestCancelModalOpen, setGuestCancelModalOpen] = useState(false);
+  const [guestCancelPhone, setGuestCancelPhone] = useState('');
+  const [guestCancelling, setGuestCancelling] = useState(false);
+  const [guestCancelError, setGuestCancelError] = useState(null);
+  const [guestCancelNotice, setGuestCancelNotice] = useState(null);
 
   const handleCopy = (id, refCode) => {
     navigator.clipboard.writeText(refCode);
@@ -53,6 +58,7 @@ export const AppointmentList = ({
     if (!refInput.trim()) return;
     setRefLoading(true);
     setRefError(null);
+    setGuestCancelNotice(null);
     setLookedUpApt(null);
     try {
       const res = await API.get(`/api/appointments/ref/${encodeURIComponent(refInput.trim())}`);
@@ -61,6 +67,27 @@ export const AppointmentList = ({
       setRefError(err.response?.data?.message || 'No appointment found with that booking reference.');
     } finally {
       setRefLoading(false);
+    }
+  };
+
+  const handleGuestCancelSubmit = async (e) => {
+    e.preventDefault();
+    if (!lookedUpApt) return;
+    try {
+      setGuestCancelling(true);
+      setGuestCancelError(null);
+      const res = await API.patch(
+        `/api/appointments/ref/${encodeURIComponent(lookedUpApt.bookingReference)}/cancel`,
+        { patientPhone: guestCancelPhone.trim() }
+      );
+      setLookedUpApt(res.data);
+      setGuestCancelModalOpen(false);
+      setGuestCancelPhone('');
+      setGuestCancelNotice(`Booking ${res.data.bookingReference} was cancelled. Slot ${res.data.timeSlot} on ${res.data.appointmentDate} is now open again.`);
+    } catch (err) {
+      setGuestCancelError(err.response?.data?.message || 'Could not cancel booking. Check your mobile number and try again.');
+    } finally {
+      setGuestCancelling(false);
     }
   };
 
@@ -122,6 +149,23 @@ export const AppointmentList = ({
 
           {refError && <div style={{ marginTop: 12 }}><ErrorBanner message={refError} /></div>}
 
+          {guestCancelNotice && (
+            <div
+              role="status"
+              style={{
+                marginTop: 12,
+                padding: '10px 14px',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'var(--success-light)',
+                border: '1px solid var(--success)',
+                color: 'var(--success)',
+                fontSize: 13,
+              }}
+            >
+              {guestCancelNotice}
+            </div>
+          )}
+
           {lookedUpApt && (
             <div
               style={{
@@ -147,17 +191,81 @@ export const AppointmentList = ({
                   {lookedUpApt.hospital} ({lookedUpApt.city}) • {lookedUpApt.appointmentDate} at {lookedUpApt.timeSlot}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => downloadAppointmentPdf(lookedUpApt)}
-                className="btn btn-primary btn-sm"
-              >
-                <Download size={14} />
-                <span>Download PDF Pass</span>
-              </button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => downloadAppointmentPdf(lookedUpApt)}
+                  className="btn btn-primary btn-sm"
+                >
+                  <Download size={14} />
+                  <span>Download PDF Pass</span>
+                </button>
+                {lookedUpApt.status === 'CONFIRMED' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGuestCancelError(null);
+                      setGuestCancelPhone('');
+                      setGuestCancelModalOpen(true);
+                    }}
+                    className="btn btn-secondary btn-sm"
+                    style={{ color: 'var(--danger)' }}
+                  >
+                    <X size={14} />
+                    <span>Cancel &amp; Reopen Slot</span>
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>
+
+        <Modal
+          open={guestCancelModalOpen}
+          onClose={() => !guestCancelling && setGuestCancelModalOpen(false)}
+          title="Cancel & Reopen OPD Slot"
+          subtitle={lookedUpApt?.bookingReference || 'Verify Booking Contact'}
+          maxWidth={440}
+        >
+          {lookedUpApt && (
+            <form onSubmit={handleGuestCancelSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
+                Confirm cancellation for <strong>{lookedUpApt.doctorName}</strong> on{' '}
+                <strong className="mono-code">{lookedUpApt.appointmentDate}</strong> at{' '}
+                <strong className="mono-code">{lookedUpApt.timeSlot}</strong>. Once cancelled, this slot immediately opens again for booking.
+              </p>
+
+              <div>
+                <label htmlFor="guest-cancel-phone" style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
+                  Registered Mobile Number *
+                </label>
+                <input
+                  id="guest-cancel-phone"
+                  type="tel"
+                  required
+                  placeholder="Enter mobile number used during booking"
+                  value={guestCancelPhone}
+                  onChange={(e) => setGuestCancelPhone(e.target.value)}
+                />
+              </div>
+
+              {guestCancelError && <ErrorBanner message={guestCancelError} />}
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => setGuestCancelModalOpen(false)}
+                  className="btn btn-secondary btn-sm"
+                >
+                  Keep Appointment
+                </button>
+                <button type="submit" disabled={guestCancelling || !guestCancelPhone.trim()} className="btn btn-danger btn-sm">
+                  {guestCancelling ? 'Cancelling...' : 'Confirm Cancellation'}
+                </button>
+              </div>
+            </form>
+          )}
+        </Modal>
       </div>
     );
   }
