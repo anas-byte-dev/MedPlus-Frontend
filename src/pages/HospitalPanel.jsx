@@ -1,58 +1,51 @@
 import React, { useState, useEffect } from 'react';
-import API from '../api';
-import { useAuth } from '../context/AuthContext';
-import { 
-  Building2, 
-  Stethoscope, 
-  Calendar, 
-  Users, 
-  Plus, 
-  Clock, 
-  Award, 
-  CheckCircle2, 
-  Phone, 
-  Mail, 
-  MapPin, 
-  Search, 
-  Filter, 
+import {
+  Building2,
+  Stethoscope,
+  Calendar,
+  Plus,
+  Clock,
+  MapPin,
+  Search,
   RefreshCw,
-  X,
   Bed,
-  Activity,
   Download,
   Star,
-  FileText
 } from 'lucide-react';
-import { generateAppointmentPdf } from '../utils/pdfGenerator';
+import API, { invalidateDoctorBootstrapCache } from '../api';
+import { useAuth } from '../context/AuthContext';
+import { StatusBadge } from '../components/ui/StatusBadge';
+import { ListSkeleton } from '../components/ui/Skeleton';
+import { EmptyState, ErrorBanner } from '../components/ui/StateDisplay';
+import { Modal } from '../components/ui/Modal';
+import { downloadAppointmentPdf } from '../utils/downloadPdf';
 
 export const HospitalPanel = () => {
   const { user } = useAuth();
-  const hospitalName = user?.hospital || 'Prasad Hospital';
+  const hospitalName = user?.hospital || 'Hospital Facility';
 
-  const [activeTab, setActiveTab] = useState('doctors'); // doctors, appointments, wards
+  const [activeTab, setActiveTab] = useState('doctors');
   const [doctors, setDoctors] = useState([]);
   const [appointments, setAppointments] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  // Add Doctor Modal
   const [showAddDoctorModal, setShowAddDoctorModal] = useState(false);
   const [addingDoctor, setAddingDoctor] = useState(false);
+  const [addError, setAddError] = useState(null);
   const [doctorForm, setDoctorForm] = useState({
     name: '',
     specialty: 'General Medicine',
     city: 'Muzaffarpur',
     hospital: hospitalName,
-    address: 'Hospital Medical Complex',
+    address: '',
     designation: 'Consultant Specialist',
     qualifications: 'MBBS, MD',
     experienceYears: 10,
     consultationFee: 700,
-    availableDays: 'Mon, Wed, Fri',
+    availableDays: 'Mon - Sat',
     availableTimeSlots: '10:00 AM - 02:00 PM',
-    rating: 4.8,
-    reviewCount: 25,
-    verified: true
   });
 
   const [doctorSearch, setDoctorSearch] = useState('');
@@ -60,20 +53,20 @@ export const HospitalPanel = () => {
 
   const fetchHospitalData = async () => {
     setLoading(true);
+    setError(null);
     try {
-      // 1. Fetch doctors for this hospital
-      const docRes = await API.get('/api/doctors', { params: { hospital: hospitalName } });
-      setDoctors(docRes.data);
-
-      // 2. Fetch appointments for this hospital
-      const aptRes = await API.get('/api/appointments', { params: { hospital: hospitalName } });
-      setAppointments(aptRes.data);
-
-      // 3. Fetch departments
-      const deptRes = await API.get('/api/departments');
-      setDepartments(deptRes.data);
+      const doctorParams = user?.hospital ? { hospital: user.hospital } : {};
+      const [docRes, aptRes, deptRes] = await Promise.all([
+        API.get('/api/doctors', { params: doctorParams }),
+        API.get('/api/appointments'),
+        API.get('/api/departments'),
+      ]);
+      setDoctors(docRes.data || []);
+      setAppointments(aptRes.data || []);
+      setDepartments(deptRes.data || []);
     } catch (err) {
       console.error('Failed to load hospital operations data', err);
+      setError(err.response?.data?.message || 'Unable to load hospital operations data.');
     } finally {
       setLoading(false);
     }
@@ -81,136 +74,131 @@ export const HospitalPanel = () => {
 
   useEffect(() => {
     fetchHospitalData();
-  }, [hospitalName]);
+  }, [user?.hospital]);
 
   const handleAddDoctor = async (e) => {
     e.preventDefault();
     setAddingDoctor(true);
+    setAddError(null);
     try {
       const res = await API.post('/api/doctors', {
         ...doctorForm,
-        hospital: hospitalName
+        hospital: user?.hospital || doctorForm.hospital || 'Hospital Medical Center',
       });
-      setDoctors(prev => [res.data, ...prev]);
+      setDoctors((prev) => [res.data, ...prev]);
+      invalidateDoctorBootstrapCache();
       setShowAddDoctorModal(false);
       setDoctorForm({
         name: '',
         specialty: 'General Medicine',
         city: 'Muzaffarpur',
         hospital: hospitalName,
-        address: 'Hospital Medical Complex',
+        address: '',
         designation: 'Consultant Specialist',
         qualifications: 'MBBS, MD',
         experienceYears: 10,
         consultationFee: 700,
-        availableDays: 'Mon, Wed, Fri',
+        availableDays: 'Mon - Sat',
         availableTimeSlots: '10:00 AM - 02:00 PM',
-        rating: 4.8,
-        reviewCount: 25,
-        verified: true
       });
     } catch (err) {
-      console.error('Failed to register doctor', err);
-      alert('Failed to register doctor: ' + (err.response?.data?.message || err.message));
+      setAddError(err.response?.data?.message || 'Failed to register specialist doctor.');
     } finally {
       setAddingDoctor(false);
     }
   };
 
-  const filteredDoctors = doctors.filter(d => 
-    (d.name && d.name.toLowerCase().includes(doctorSearch.toLowerCase())) ||
-    (d.specialty && d.specialty.toLowerCase().includes(doctorSearch.toLowerCase()))
-  );
+  const filteredDoctors = doctors.filter((d) => {
+    const q = doctorSearch.toLowerCase();
+    return !q || d.name?.toLowerCase().includes(q) || d.specialty?.toLowerCase().includes(q);
+  });
 
-  const filteredAppointments = appointments.filter(a =>
-    (a.patientName && a.patientName.toLowerCase().includes(appointmentSearch.toLowerCase())) ||
-    (a.doctorName && a.doctorName.toLowerCase().includes(appointmentSearch.toLowerCase())) ||
-    (a.bookingReference && a.bookingReference.toLowerCase().includes(appointmentSearch.toLowerCase()))
-  );
+  const filteredAppointments = appointments.filter((a) => {
+    const q = appointmentSearch.toLowerCase();
+    return (
+      !q ||
+      a.patientName?.toLowerCase().includes(q) ||
+      a.doctorName?.toLowerCase().includes(q) ||
+      a.bookingReference?.toLowerCase().includes(q)
+    );
+  });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%', maxWidth: 1200, margin: '0 auto' }}>
-      {/* Hospital Banner */}
-      <div className="glass-panel" style={{
-        padding: '18px 16px',
-        borderRadius: 16,
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: 16
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div style={{
-            width: 52,
-            height: 52,
-            borderRadius: 14,
-            background: 'linear-gradient(135deg, #0f2942 0%, #0284c7 100%)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: '0 4px 12px rgba(15, 41, 66, 0.15)',
-            flexShrink: 0
-          }}>
-            <Building2 size={26} color="#ffffff" />
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%' }}>
+      <div
+        className="surface-card"
+        style={{
+          padding: '20px 22px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 16,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div
+            style={{
+              width: 46,
+              height: 46,
+              borderRadius: 12,
+              backgroundColor: 'var(--accent-blue-light)',
+              color: 'var(--accent-blue)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <Building2 size={22} />
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <h1 style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-                {hospitalName}
-              </h1>
-              <span className="badge badge-blue" style={{ fontSize: 11, padding: '2px 8px' }}>
-                HOSPITAL FACILITY PANEL
-              </span>
+              <h1 style={{ fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>{hospitalName}</h1>
+              <span className="badge badge-blue">Hospital Operations</span>
             </div>
             <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-              View and manage affiliated specialist doctors, track booked patient consultations, and review bed allocations.
+              Manage facility doctors, monitor scheduled consultations, and inspect clinical bed capacity.
             </p>
           </div>
         </div>
 
-        {/* Tab Controls & Add Doctor Button */}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button
+            type="button"
             onClick={() => setActiveTab('doctors')}
             className={`btn btn-sm ${activeTab === 'doctors' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ borderRadius: 8, display: 'flex', alignItems: 'center', gap: 6 }}
           >
             <Stethoscope size={14} />
-            <span>Our Doctors ({doctors.length})</span>
+            <span>Doctors ({doctors.length})</span>
           </button>
-
           <button
+            type="button"
             onClick={() => setActiveTab('appointments')}
             className={`btn btn-sm ${activeTab === 'appointments' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ borderRadius: 8, display: 'flex', alignItems: 'center', gap: 6 }}
           >
             <Calendar size={14} />
             <span>Consultations ({appointments.length})</span>
           </button>
-
           <button
+            type="button"
             onClick={() => setActiveTab('wards')}
             className={`btn btn-sm ${activeTab === 'wards' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ borderRadius: 8, display: 'flex', alignItems: 'center', gap: 6 }}
           >
             <Bed size={14} />
-            <span>Wards & Beds</span>
+            <span>Departments & Beds ({departments.length})</span>
           </button>
-
           <button
-            onClick={() => setShowAddDoctorModal(true)}
+            type="button"
+            onClick={() => {
+              setAddError(null);
+              setShowAddDoctorModal(true);
+            }}
             className="btn btn-sm"
             style={{
-              borderRadius: 8,
               backgroundColor: 'var(--success-light)',
-              border: '1px solid rgba(16, 185, 129, 0.3)',
+              borderColor: 'var(--success)',
               color: 'var(--success)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6
             }}
           >
             <Plus size={14} />
@@ -219,102 +207,88 @@ export const HospitalPanel = () => {
         </div>
       </div>
 
-      {/* Main Tab 1: Hospital Doctors Directory */}
+      {error && <ErrorBanner message={error} onRetry={fetchHospitalData} />}
+
       {activeTab === 'doctors' && (
-        <div className="glass-panel" style={{ padding: 22, borderRadius: 16, background: 'var(--bg-surface)', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="surface-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
             <div style={{ position: 'relative', width: '100%', maxWidth: 360 }}>
-              <Search size={15} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-dim)' }} />
+              <Search size={15} color="var(--text-dim)" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }} />
               <input
-                type="text"
-                placeholder="Search hospital doctor by name or specialty..."
+                type="search"
+                placeholder="Search doctor by name or specialty..."
                 value={doctorSearch}
                 onChange={(e) => setDoctorSearch(e.target.value)}
-                className="input-field"
                 style={{ paddingLeft: 36 }}
               />
             </div>
-
-            <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-              {filteredDoctors.length} specialist doctors affiliated with {hospitalName}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                {filteredDoctors.length} physicians
+              </span>
+              <button type="button" onClick={fetchHospitalData} className="btn btn-secondary btn-sm">
+                <RefreshCw size={13} className={loading ? 'spin' : ''} />
+              </button>
             </div>
           </div>
 
           {loading ? (
-            <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>
-              <RefreshCw size={20} className="spin" style={{ margin: '0 auto 8px', display: 'block' }} />
-              Loading hospital doctors...
-            </div>
+            <ListSkeleton rows={3} />
           ) : filteredDoctors.length === 0 ? (
-            <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)', backgroundColor: 'var(--bg-muted)', borderRadius: 12 }}>
-              No doctors currently listed under this hospital facility. Click <strong>"Add Doctor"</strong> to register new attending physicians.
-            </div>
+            <EmptyState
+              icon={Stethoscope}
+              title="No doctors registered for this facility"
+              description='Click "Add Doctor" to onboard an attending specialist.'
+            />
           ) : (
             <div className="doctors-grid">
-              {filteredDoctors.map(doc => (
-                <div 
-                  key={doc.id}
-                  style={{
-                    padding: 18,
-                    borderRadius: 14,
-                    backgroundColor: 'var(--bg-surface)',
-                    border: '1px solid var(--border)',
-                    boxShadow: 'var(--shadow-xs)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 12
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-                    <div>
-                      <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
-                        {doc.name}
-                      </h3>
-                      <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0' }}>
-                        {doc.designation || 'Consultant Specialist'}
-                      </p>
+              {filteredDoctors.map((doc) => (
+                <div key={doc.id} className="doctor-card">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                      <div>
+                        <h3 style={{ fontSize: 15.5, fontWeight: 700, margin: 0 }}>{doc.name}</h3>
+                        <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0' }}>
+                          {doc.designation || 'Consultant Specialist'}
+                        </p>
+                      </div>
+                      <StatusBadge status="CONFIRMED" label={doc.verified !== false ? 'Verified' : 'Pending'} />
                     </div>
-                    <span className="badge badge-emerald" style={{ fontSize: 11 }}>
-                      Verified
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      <span className="badge badge-blue">{doc.specialty}</span>
+                      {doc.qualifications && <span className="badge badge-secondary">{doc.qualifications}</span>}
+                    </div>
+
+                    <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <Clock size={13} color="var(--text-dim)" />
+                        <span>{doc.availableDays || 'Mon - Sat'} • {doc.availableTimeSlots || 'OPD Hours'}</span>
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <MapPin size={13} color="var(--text-dim)" />
+                        <span>{doc.address || doc.city}</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      paddingTop: 10,
+                      borderTop: '1px solid var(--border-subtle)',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontSize: 13,
+                    }}
+                  >
+                    <span>
+                      Fee: <strong style={{ color: 'var(--success)' }}>₹{doc.consultationFee || 600}</strong>
                     </span>
-                  </div>
-
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    <span className="badge badge-blue">{doc.specialty}</span>
-                    <span className="badge badge-secondary">{doc.qualifications}</span>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <Clock size={13} color="var(--text-dim)" />
-                      <span>{doc.availableDays} • {doc.availableTimeSlots}</span>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <MapPin size={13} color="var(--text-dim)" />
-                      <span style={{ fontSize: 12 }}>{doc.address || doc.city}</span>
-                    </div>
-                  </div>
-
-                  <div style={{
-                    marginTop: 'auto',
-                    paddingTop: 10,
-                    borderTop: '1px solid var(--border)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    fontSize: 13
-                  }}>
-                    <div>
-                      <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>Consultation Fee: </span>
-                      <strong style={{ color: '#059669' }}>₹{doc.consultationFee}</strong>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#d97706', fontSize: 12, fontWeight: 700 }}>
-                      <Star size={13} fill="#d97706" />
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--warning)', fontWeight: 700, fontSize: 12 }}>
+                      <Star size={13} fill="currentColor" />
                       <span>{doc.rating || 4.8}</span>
-                      <span style={{ color: 'var(--text-dim)', fontWeight: 400 }}>({doc.reviewCount || 30})</span>
-                    </div>
+                    </span>
                   </div>
                 </div>
               ))}
@@ -323,254 +297,244 @@ export const HospitalPanel = () => {
         </div>
       )}
 
-      {/* Main Tab 2: Hospital Consultations */}
       {activeTab === 'appointments' && (
-        <div className="glass-panel" style={{ padding: 22, borderRadius: 16, background: 'var(--bg-surface)', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="surface-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
             <div style={{ position: 'relative', width: '100%', maxWidth: 360 }}>
-              <Search size={15} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-dim)' }} />
+              <Search size={15} color="var(--text-dim)" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }} />
               <input
-                type="text"
-                placeholder="Search by patient or doctor name..."
+                type="search"
+                placeholder="Search by patient, doctor, or booking ref..."
                 value={appointmentSearch}
                 onChange={(e) => setAppointmentSearch(e.target.value)}
-                className="input-field"
                 style={{ paddingLeft: 36 }}
               />
             </div>
-
             <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-              Showing {filteredAppointments.length} bookings for {hospitalName}
+              {filteredAppointments.length} consultations
             </span>
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
-            <table className="health-table">
-              <thead>
-                <tr>
-                  <th>Booking Ref</th>
-                  <th>Patient Name & Phone</th>
-                  <th>Assigned Doctor</th>
-                  <th>Date & Time Slot</th>
-                  <th>Status</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredAppointments.map(apt => (
-                  <tr key={apt.id}>
-                    <td>
-                      <code style={{ fontWeight: 700, color: '#0284c7' }}>{apt.bookingReference}</code>
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 700 }}>{apt.patientName}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{apt.patientPhone || 'No phone provided'}</div>
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{apt.doctorName}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{apt.doctorSpecialty}</div>
-                    </td>
-                    <td>
-                      <div>{apt.appointmentDate}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{apt.timeSlot}</div>
-                    </td>
-                    <td>
-                      <span className={`badge ${apt.status === 'CONFIRMED' ? 'badge-emerald' : apt.status === 'COMPLETED' ? 'badge-blue' : 'badge-rose'}`}>
-                        {apt.status}
-                      </span>
-                    </td>
-                    <td>
-                      <button
-                        onClick={() => generateAppointmentPdf(apt)}
-                        className="btn btn-secondary btn-sm"
-                        style={{ fontSize: 12, padding: '4px 10px', display: 'flex', alignItems: 'center', gap: 4 }}
-                        title="Download Official A4 OPD Pass"
-                      >
-                        <Download size={13} />
-                        <span>PDF</span>
-                      </button>
-                    </td>
+          {filteredAppointments.length === 0 ? (
+            <EmptyState
+              icon={Calendar}
+              title="No consultations found"
+              description="Booked appointments for this facility will appear here."
+            />
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table className="health-table">
+                <thead>
+                  <tr>
+                    <th>Booking Ref</th>
+                    <th>Patient</th>
+                    <th>Doctor</th>
+                    <th>Date & Slot</th>
+                    <th>Status</th>
+                    <th>Pass</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {filteredAppointments.map((apt) => (
+                    <tr key={apt.id}>
+                      <td><code style={{ fontWeight: 700, color: 'var(--accent-blue)' }}>{apt.bookingReference}</code></td>
+                      <td>
+                        <div style={{ fontWeight: 700 }}>{apt.patientName}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{apt.patientPhone}</div>
+                      </td>
+                      <td>
+                        <div style={{ fontWeight: 600 }}>{apt.doctorName}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{apt.doctorSpecialty}</div>
+                      </td>
+                      <td>
+                        <div>{apt.appointmentDate}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{apt.timeSlot}</div>
+                      </td>
+                      <td><StatusBadge status={apt.status} /></td>
+                      <td>
+                        <button type="button" onClick={() => downloadAppointmentPdf(apt)} className="btn btn-secondary btn-sm">
+                          <Download size={13} />
+                          <span>PDF</span>
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Main Tab 3: Wards & Bed Capacity */}
       {activeTab === 'wards' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}>
-          {departments.map(dept => (
-            <div key={dept.id} className="glass-panel" style={{ padding: 20, borderRadius: 14, background: 'var(--bg-surface)', display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>{dept.name}</h3>
-                <span className="badge badge-blue">{dept.code}</span>
-              </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 16 }}>
+          {departments.length === 0 ? (
+            <EmptyState icon={Bed} title="No department telemetry available" />
+          ) : (
+            departments.map((dept) => {
+              const capacity = dept.bedCapacity ?? 0;
+              const occupied = dept.currentOccupancy ?? 0;
+              const rate = dept.occupancyRate ?? (capacity > 0 ? Math.round((occupied / capacity) * 100) : 0);
+              return (
+                <div key={dept.id} className="surface-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <h3 style={{ fontSize: 15.5, fontWeight: 700, margin: 0 }}>{dept.name}</h3>
+                    <span className="badge badge-blue">{dept.code}</span>
+                  </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, padding: 12, backgroundColor: 'var(--bg-muted)', borderRadius: 10 }}>
-                <div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Total Beds</div>
-                  <div style={{ fontSize: 18, fontWeight: 800 }}>{dept.totalBeds || 40}</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Occupied Beds</div>
-                  <div style={{ fontSize: 18, fontWeight: 800, color: '#0284c7' }}>{dept.occupiedBeds || 28}</div>
-                </div>
-              </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, padding: 12, backgroundColor: 'var(--bg-muted)', borderRadius: 10 }}>
+                    <div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Capacity</div>
+                      <div style={{ fontSize: 17, fontWeight: 800 }}>{capacity}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Occupied</div>
+                      <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--accent-blue)' }}>{occupied}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Occupancy</div>
+                      <div style={{ fontSize: 17, fontWeight: 800, color: rate >= 85 ? 'var(--danger)' : 'var(--success)' }}>{rate}%</div>
+                    </div>
+                  </div>
 
-              <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                Department Head: <strong>{dept.headOfDepartment || 'Chief Medical Officer'}</strong>
-              </div>
-            </div>
-          ))}
+                  <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                    Department Head: <strong style={{ color: 'var(--text-main)' }}>{dept.headPhysician || 'Unassigned'}</strong>
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
       )}
 
-      {/* Add Doctor Modal */}
-      {showAddDoctorModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.5)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000,
-          padding: 16
-        }}>
-          <div className="glass-panel" style={{
-            maxWidth: 540,
-            width: '100%',
-            background: 'var(--bg-surface)',
-            borderRadius: 16,
-            padding: 24,
-            boxShadow: 'var(--shadow-lg)',
-            maxHeight: '90vh',
-            overflowY: 'auto'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <h3 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>
-                Register Specialist Doctor at {hospitalName}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowAddDoctorModal(false)}
-                className="btn btn-secondary btn-sm"
-                style={{ padding: 4 }}
-              >
-                <X size={18} />
-              </button>
-            </div>
+      <Modal
+        open={showAddDoctorModal}
+        onClose={() => !addingDoctor && setShowAddDoctorModal(false)}
+        title={`Add Specialist to ${hospitalName}`}
+        subtitle="Physician Onboarding"
+      >
+        <form onSubmit={handleAddDoctor} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {addError && <ErrorBanner message={addError} />}
 
-            <form onSubmit={handleAddDoctor} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div>
-                <label style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>Doctor Full Name *</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Dr. Ramesh Kumar"
-                  value={doctorForm.name}
-                  onChange={(e) => setDoctorForm({ ...doctorForm, name: e.target.value })}
-                  className="input-field"
-                  required
-                />
-              </div>
-
-              <div className="modal-form-grid-2" style={{ gap: 10 }}>
-                <div>
-                  <label style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>Specialty *</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Cardiology"
-                    value={doctorForm.specialty}
-                    onChange={(e) => setDoctorForm({ ...doctorForm, specialty: e.target.value })}
-                    className="input-field"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>Consultation Fee (₹)</label>
-                  <input
-                    type="number"
-                    value={doctorForm.consultationFee}
-                    onChange={(e) => setDoctorForm({ ...doctorForm, consultationFee: Number(e.target.value) })}
-                    className="input-field"
-                  />
-                </div>
-              </div>
-
-              <div className="modal-form-grid-2" style={{ gap: 10 }}>
-                <div>
-                  <label style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>Qualifications</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. MBBS, MD, DM"
-                    value={doctorForm.qualifications}
-                    onChange={(e) => setDoctorForm({ ...doctorForm, qualifications: e.target.value })}
-                    className="input-field"
-                  />
-                </div>
-
-                <div>
-                  <label style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>Experience (Years)</label>
-                  <input
-                    type="number"
-                    value={doctorForm.experienceYears}
-                    onChange={(e) => setDoctorForm({ ...doctorForm, experienceYears: Number(e.target.value) })}
-                    className="input-field"
-                  />
-                </div>
-              </div>
-
-              <div className="modal-form-grid-2" style={{ gap: 10 }}>
-                <div>
-                  <label style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>Available Days</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Mon, Wed, Fri"
-                    value={doctorForm.availableDays}
-                    onChange={(e) => setDoctorForm({ ...doctorForm, availableDays: e.target.value })}
-                    className="input-field"
-                  />
-                </div>
-
-                <div>
-                  <label style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>OPD Timings</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 10:00 AM - 02:00 PM"
-                    value={doctorForm.availableTimeSlots}
-                    onChange={(e) => setDoctorForm({ ...doctorForm, availableTimeSlots: e.target.value })}
-                    className="input-field"
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 10 }}>
-                <button
-                  type="button"
-                  onClick={() => setShowAddDoctorModal(false)}
-                  className="btn btn-secondary"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={addingDoctor}
-                  className="btn btn-primary"
-                >
-                  {addingDoctor ? 'Registering...' : 'Save Doctor to Database'}
-                </button>
-              </div>
-            </form>
+          <div>
+            <label htmlFor="doc-name" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+              Doctor Full Name *
+            </label>
+            <input
+              id="doc-name"
+              type="text"
+              placeholder="e.g. Dr. Ramesh Kumar"
+              value={doctorForm.name}
+              onChange={(e) => setDoctorForm({ ...doctorForm, name: e.target.value })}
+              required
+            />
           </div>
-        </div>
-      )}
+
+          <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+            <div>
+              <label htmlFor="doc-spec" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                Specialty *
+              </label>
+              <input
+                id="doc-spec"
+                type="text"
+                placeholder="e.g. Cardiology"
+                value={doctorForm.specialty}
+                onChange={(e) => setDoctorForm({ ...doctorForm, specialty: e.target.value })}
+                required
+              />
+            </div>
+
+            <div>
+              <label htmlFor="doc-city" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                City *
+              </label>
+              <input
+                id="doc-city"
+                type="text"
+                value={doctorForm.city}
+                onChange={(e) => setDoctorForm({ ...doctorForm, city: e.target.value })}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+            <div>
+              <label htmlFor="doc-qual" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                Qualifications
+              </label>
+              <input
+                id="doc-qual"
+                type="text"
+                value={doctorForm.qualifications}
+                onChange={(e) => setDoctorForm({ ...doctorForm, qualifications: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="doc-fee" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                Consultation Fee (₹)
+              </label>
+              <input
+                id="doc-fee"
+                type="number"
+                min="0"
+                value={doctorForm.consultationFee}
+                onChange={(e) => setDoctorForm({ ...doctorForm, consultationFee: Number(e.target.value) })}
+              />
+            </div>
+          </div>
+
+          <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+            <div>
+              <label htmlFor="doc-days" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                Available Days
+              </label>
+              <input
+                id="doc-days"
+                type="text"
+                value={doctorForm.availableDays}
+                onChange={(e) => setDoctorForm({ ...doctorForm, availableDays: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="doc-slots" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                OPD Timings
+              </label>
+              <input
+                id="doc-slots"
+                type="text"
+                value={doctorForm.availableTimeSlots}
+                onChange={(e) => setDoctorForm({ ...doctorForm, availableTimeSlots: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="doc-addr" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+              Clinic / Hospital Address
+            </label>
+            <input
+              id="doc-addr"
+              type="text"
+              placeholder="Medical complex address"
+              value={doctorForm.address}
+              onChange={(e) => setDoctorForm({ ...doctorForm, address: e.target.value })}
+            />
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
+            <button type="button" onClick={() => setShowAddDoctorModal(false)} className="btn btn-secondary btn-sm">
+              Cancel
+            </button>
+            <button type="submit" disabled={addingDoctor} className="btn btn-primary btn-sm">
+              {addingDoctor ? 'Saving...' : 'Save Doctor'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };
