@@ -14,8 +14,13 @@ import {
   RefreshCw,
   Download,
   UserPlus,
+  Trash2,
+  CheckCircle2,
+  XCircle,
+  ShieldCheck,
 } from 'lucide-react';
 import API, { invalidateDoctorBootstrapCache } from '../api';
+import { useAuth } from '../context/AuthContext';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { ListSkeleton } from '../components/ui/Skeleton';
 import { EmptyState, ErrorBanner } from '../components/ui/StateDisplay';
@@ -30,6 +35,7 @@ const GEMINI_MODELS = [
 ];
 
 export const AdminPanel = () => {
+  const { user: currentAdmin } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
   const [doctors, setDoctors] = useState([]);
   const [appointments, setAppointments] = useState([]);
@@ -37,6 +43,9 @@ export const AdminPanel = () => {
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [actionError, setActionError] = useState(null);
+  const [busyKey, setBusyKey] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null); // { type: 'user'|'doctor'|'appointment'|'department', id, label }
 
   const [doctorSearch, setDoctorSearch] = useState('');
   const [cityFilter, setCityFilter] = useState('ALL');
@@ -197,6 +206,76 @@ export const AdminPanel = () => {
     return matchesSearch && matchesRole;
   });
 
+  const handleToggleDoctorVerify = async (doc) => {
+    setBusyKey(`verify-doc-${doc.id}`);
+    setActionError(null);
+    try {
+      const nextVerified = doc.verified === false;
+      const res = await API.patch(`/api/doctors/${doc.id}/verify`, { verified: nextVerified });
+      setDoctors((prev) => prev.map((d) => (d.id === doc.id ? res.data : d)));
+      invalidateDoctorBootstrapCache();
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Unable to update verification status.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleAdminAppointmentStatus = async (aptId, nextStatus) => {
+    setBusyKey(`apt-status-${aptId}`);
+    setActionError(null);
+    try {
+      const res = await API.patch(`/api/appointments/${aptId}/status`, { status: nextStatus });
+      setAppointments((prev) => prev.map((a) => (a.id === aptId ? res.data : a)));
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Unable to update appointment status.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleAdminRoleChange = async (userId, nextRole) => {
+    setBusyKey(`user-role-${userId}`);
+    setActionError(null);
+    try {
+      const res = await API.patch(`/api/auth/admin/users/${userId}/role`, { role: nextRole });
+      setDbUsers((prev) => prev.map((u) => (u.id === userId ? res.data : u)));
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Unable to change user role.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!confirmDelete) return;
+    const { type, id } = confirmDelete;
+    setBusyKey(`delete-${type}-${id}`);
+    setActionError(null);
+    try {
+      if (type === 'doctor') {
+        await API.delete(`/api/doctors/${id}`);
+        setDoctors((prev) => prev.filter((d) => d.id !== id));
+        setDbUsers((prev) => prev.map((u) => (u.doctorId === id ? { ...u, doctorId: null } : u)));
+        invalidateDoctorBootstrapCache();
+      } else if (type === 'user') {
+        await API.delete(`/api/auth/users/${id}`);
+        setDbUsers((prev) => prev.filter((u) => u.id !== id));
+      } else if (type === 'appointment') {
+        await API.delete(`/api/appointments/${id}`);
+        setAppointments((prev) => prev.filter((a) => a.id !== id));
+      } else if (type === 'department') {
+        await API.delete(`/api/departments/${id}`);
+        setDepartments((prev) => prev.filter((dept) => dept.id !== id));
+      }
+      setConfirmDelete(null);
+    } catch (err) {
+      setActionError(err.response?.data?.message || `Unable to remove ${type}.`);
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%' }}>
       <div
@@ -245,6 +324,7 @@ export const AdminPanel = () => {
             { id: 'doctors', label: `Doctors (${doctors.length})` },
             { id: 'appointments', label: `Appointments (${appointments.length})` },
             { id: 'users', label: `Users (${dbUsers.length})` },
+            { id: 'departments', label: `Departments (${departments.length})` },
             { id: 'ai-settings', label: 'AI Settings' },
           ].map((tab) => (
             <button
@@ -261,6 +341,7 @@ export const AdminPanel = () => {
       </div>
 
       {error && <ErrorBanner message={error} onRetry={fetchAdminData} />}
+      {actionError && <ErrorBanner message={actionError} />}
 
       <div className="kpi-stats-grid">
         <div className="surface-card" style={{ padding: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -427,7 +508,8 @@ export const AdminPanel = () => {
                       <th>Hospital</th>
                       <th>City</th>
                       <th>Fee</th>
-                      <th>OPD Hours</th>
+                      <th>Status</th>
+                      <th>Admin Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -441,13 +523,39 @@ export const AdminPanel = () => {
                         <td><span className="badge badge-blue">{doc.specialty}</span></td>
                         <td>
                           <div style={{ fontWeight: 600 }}>{doc.hospital}</div>
-                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', maxWidth: 260 }}>{doc.address}</div>
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', maxWidth: 220 }}>{doc.address}</div>
                         </td>
                         <td><span className="badge badge-secondary">{doc.city}</span></td>
-                        <td style={{ fontWeight: 700, color: 'var(--success)' }}>₹{doc.consultationFee}</td>
-                        <td style={{ fontSize: 12 }}>
-                          <div>{doc.availableDays}</div>
-                          <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>{doc.availableTimeSlots}</div>
+                        <td className="mono-code" style={{ fontWeight: 700, color: 'var(--success)' }}>₹{doc.consultationFee}</td>
+                        <td>
+                          <StatusBadge
+                            status={doc.verified !== false ? 'CONFIRMED' : 'PENDING'}
+                            label={doc.verified !== false ? 'Verified' : 'Unverified'}
+                          />
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              disabled={busyKey === `verify-doc-${doc.id}`}
+                              onClick={() => handleToggleDoctorVerify(doc)}
+                              className="btn btn-secondary btn-sm"
+                              title={doc.verified !== false ? 'Mark unverified' : 'Verify specialist'}
+                            >
+                              <ShieldCheck size={13} />
+                              <span>{doc.verified !== false ? 'Unverify' : 'Verify'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDelete({ type: 'doctor', id: doc.id, label: doc.name })}
+                              className="btn btn-secondary btn-sm"
+                              style={{ color: 'var(--danger)' }}
+                              title="Remove doctor from directory"
+                            >
+                              <Trash2 size={13} />
+                              <span>Remove</span>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -497,7 +605,7 @@ export const AdminPanel = () => {
                       <th>Hospital & Date</th>
                       <th>Status</th>
                       <th>Fee</th>
-                      <th>Pass</th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -517,12 +625,46 @@ export const AdminPanel = () => {
                           <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{apt.appointmentDate} ({apt.timeSlot})</div>
                         </td>
                         <td><StatusBadge status={apt.status} /></td>
-                        <td style={{ fontWeight: 700, color: 'var(--success)' }}>₹{apt.consultationFee || 600}</td>
+                        <td className="mono-code" style={{ fontWeight: 700, color: 'var(--success)' }}>₹{apt.consultationFee || 600}</td>
                         <td>
-                          <button type="button" onClick={() => downloadAppointmentPdf(apt)} className="btn btn-secondary btn-sm">
-                            <Download size={13} />
-                            <span>PDF</span>
-                          </button>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            <button type="button" onClick={() => downloadAppointmentPdf(apt)} className="btn btn-secondary btn-sm" title="Download PDF Pass">
+                              <Download size={13} />
+                            </button>
+                            {apt.status === 'CONFIRMED' && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busyKey === `apt-status-${apt.id}`}
+                                  onClick={() => handleAdminAppointmentStatus(apt.id, 'COMPLETED')}
+                                  className="btn btn-secondary btn-sm"
+                                  style={{ color: 'var(--success)' }}
+                                  title="Mark completed"
+                                >
+                                  <CheckCircle2 size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyKey === `apt-status-${apt.id}`}
+                                  onClick={() => handleAdminAppointmentStatus(apt.id, 'CANCELLED')}
+                                  className="btn btn-secondary btn-sm"
+                                  style={{ color: 'var(--warning)' }}
+                                  title="Cancel and reopen slot"
+                                >
+                                  <XCircle size={13} />
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDelete({ type: 'appointment', id: apt.id, label: apt.bookingReference })}
+                              className="btn btn-secondary btn-sm"
+                              style={{ color: 'var(--danger)' }}
+                              title="Permanently delete appointment"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -593,18 +735,106 @@ export const AdminPanel = () => {
                         <th>Role</th>
                         <th>Phone</th>
                         <th>Facility / Department</th>
-                        <th>License / ID</th>
+                        <th>Admin Actions</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredDbUsers.map((u) => (
-                        <tr key={u.id}>
-                          <td style={{ fontWeight: 700 }}>{u.fullName}</td>
-                          <td><code style={{ fontSize: 12 }}>{u.email}</code></td>
-                          <td><StatusBadge status={u.role} /></td>
-                          <td style={{ fontSize: 12.5 }}>{u.phone || '—'}</td>
-                          <td style={{ fontSize: 12.5 }}>{u.hospital || u.departmentName || '—'}</td>
-                          <td style={{ fontSize: 12 }}>{u.medicalLicense || (u.doctorId ? `#DOC-${u.doctorId}` : '—')}</td>
+                      {filteredDbUsers.map((u) => {
+                        const isSelf = currentAdmin?.id && currentAdmin.id === u.id;
+                        return (
+                          <tr key={u.id}>
+                            <td style={{ fontWeight: 700 }}>{u.fullName}</td>
+                            <td><code style={{ fontSize: 12 }}>{u.email}</code></td>
+                            <td>
+                              <select
+                                aria-label={`Change role for ${u.email}`}
+                                value={u.role}
+                                disabled={isSelf || busyKey === `user-role-${u.id}`}
+                                onChange={(e) => handleAdminRoleChange(u.id, e.target.value)}
+                                style={{ width: 'auto', minWidth: 140, padding: '4px 8px', fontSize: 12 }}
+                              >
+                                <option value="ROLE_PATIENT">ROLE_PATIENT</option>
+                                <option value="ROLE_DOCTOR">ROLE_DOCTOR</option>
+                                <option value="ROLE_HOSPITAL">ROLE_HOSPITAL</option>
+                                <option value="ROLE_TRIAGE_NURSE">ROLE_TRIAGE_NURSE</option>
+                                <option value="ROLE_ADMIN">ROLE_ADMIN</option>
+                              </select>
+                            </td>
+                            <td style={{ fontSize: 12.5 }}>{u.phone || '—'}</td>
+                            <td style={{ fontSize: 12.5 }}>{u.hospital || u.departmentName || '—'}</td>
+                            <td>
+                              <button
+                                type="button"
+                                disabled={isSelf}
+                                onClick={() => setConfirmDelete({ type: 'user', id: u.id, label: `${u.fullName} (${u.email})` })}
+                                className="btn btn-secondary btn-sm"
+                                style={{ color: isSelf ? 'var(--text-dim)' : 'var(--danger)' }}
+                                title={isSelf ? 'Active admin session cannot delete itself' : 'Remove user account'}
+                              >
+                                <Trash2 size={13} />
+                                <span>{isSelf ? 'Current' : 'Remove'}</span>
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'departments' && (
+            <div className="surface-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+                <div>
+                  <h2 style={{ fontSize: 17, fontWeight: 800, margin: 0 }}>Clinical Departments &amp; ICU Units</h2>
+                  <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '2px 0 0' }}>
+                    Hospital units, bed capacities, and lead specialists.
+                  </p>
+                </div>
+                <span className="mono-code" style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                  {departments.length} departments
+                </span>
+              </div>
+
+              {departments.length === 0 ? (
+                <EmptyState icon={Building2} title="No departments configured" />
+              ) : (
+                <div style={{ overflowX: 'auto' }}>
+                  <table className="health-table">
+                    <thead>
+                      <tr>
+                        <th>Code</th>
+                        <th>Department</th>
+                        <th>Specialty</th>
+                        <th>Lead Physician</th>
+                        <th>Occupancy</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {departments.map((dept) => (
+                        <tr key={dept.id}>
+                          <td className="mono-code" style={{ fontWeight: 700 }}>{dept.code}</td>
+                          <td style={{ fontWeight: 700 }}>{dept.name}</td>
+                          <td><span className="badge badge-blue">{dept.specialty}</span></td>
+                          <td style={{ fontSize: 12.5 }}>{dept.headPhysician || 'Unassigned'}</td>
+                          <td className="mono-code" style={{ fontSize: 12.5 }}>
+                            {dept.currentOccupancy} / {dept.bedCapacity} beds
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDelete({ type: 'department', id: dept.id, label: dept.name })}
+                              className="btn btn-secondary btn-sm"
+                              style={{ color: 'var(--danger)' }}
+                            >
+                              <Trash2 size={13} />
+                              <span>Remove</span>
+                            </button>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -752,6 +982,36 @@ export const AdminPanel = () => {
           )}
         </>
       )}
+
+      <Modal
+        open={Boolean(confirmDelete)}
+        onClose={() => !busyKey && setConfirmDelete(null)}
+        title="Confirm Administrative Removal"
+        subtitle="Irreversible Action"
+        maxWidth={440}
+      >
+        {confirmDelete && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
+              Are you sure you want to permanently remove {confirmDelete.type} <strong>{confirmDelete.label}</strong>?
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button type="button" onClick={() => setConfirmDelete(null)} className="btn btn-secondary btn-sm">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(busyKey)}
+                onClick={handleConfirmDelete}
+                className="btn btn-danger btn-sm"
+              >
+                <Trash2 size={13} />
+                <span>{busyKey ? 'Removing...' : 'Confirm Remove'}</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={showAddUserModal}
