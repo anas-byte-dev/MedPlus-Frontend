@@ -42,19 +42,16 @@ export const generateAppointmentPdf = (appointment) => {
     || '';
 
   let cleanComplaint = rawDescription.trim();
-  let consultationMode = 'OPD Physical Clinic Consultation';
 
   // Normalize if format like "In-Person Clinic Visit: Fever and cough" or "Telehealth - Headache"
   if (cleanComplaint.includes(' - ')) {
     const parts = cleanComplaint.split(' - ');
     if (parts.length >= 2 && (parts[0].includes('Visit') || parts[0].includes('Consultation') || parts[0].includes('Telehealth'))) {
-      consultationMode = parts[0].trim();
       cleanComplaint = parts.slice(1).join(' - ').trim();
     }
   } else if (cleanComplaint.includes(': ')) {
     const parts = cleanComplaint.split(': ');
     if (parts.length >= 2 && (parts[0].includes('Visit') || parts[0].includes('Consultation') || parts[0].includes('Telehealth'))) {
-      consultationMode = parts[0].trim();
       cleanComplaint = parts.slice(1).join(': ').trim();
     }
   }

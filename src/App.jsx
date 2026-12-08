@@ -1,110 +1,116 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
-import API from './api';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { DoctorAppointments } from './pages/DoctorAppointments';
-import { PatientPanel } from './pages/PatientPanel';
-import { DoctorPanel } from './pages/DoctorPanel';
-import { HospitalPanel } from './pages/HospitalPanel';
-import { AdminPanel } from './pages/AdminPanel';
-import { AiHealthAssistant } from './pages/AiHealthAssistant';
-import { Login } from './pages/Login';
+import { ListSkeleton } from './components/ui/Skeleton';
+
+const PatientPanel = lazy(() => import('./pages/PatientPanel').then((m) => ({ default: m.PatientPanel })));
+const DoctorPanel = lazy(() => import('./pages/DoctorPanel').then((m) => ({ default: m.DoctorPanel })));
+const HospitalPanel = lazy(() => import('./pages/HospitalPanel').then((m) => ({ default: m.HospitalPanel })));
+const AdminPanel = lazy(() => import('./pages/AdminPanel').then((m) => ({ default: m.AdminPanel })));
+const AiHealthAssistant = lazy(() => import('./pages/AiHealthAssistant').then((m) => ({ default: m.AiHealthAssistant })));
+const Login = lazy(() => import('./pages/Login').then((m) => ({ default: m.Login })));
+
+const HASH_TO_TAB = {
+  '#/doctors': 'directory',
+  '#/patient': 'patient',
+  '#/doctor': 'doctor',
+  '#/hospital': 'hospital',
+  '#/admin': 'admin',
+  '#/assistant': 'ai-assistant',
+  '#/login': 'login',
+};
+
+const TAB_TO_HASH = {
+  directory: '#/doctors',
+  patient: '#/patient',
+  doctor: '#/doctor',
+  hospital: '#/hospital',
+  admin: '#/admin',
+  'ai-assistant': '#/assistant',
+  login: '#/login',
+};
+
+const getTabFromHash = () => HASH_TO_TAB[window.location.hash] || null;
 
 const AppContent = () => {
-  const { user, isPatient, isDoctor, isHospital, isAdmin } = useAuth();
-  
-  // Default tab based on authentication & role
-  const [activeTab, setActiveTab] = useState(() => {
-    if (!user) return 'directory';
-    if (isPatient) return 'patient';
-    if (isDoctor) return 'doctor';
-    if (isHospital) return 'hospital';
-    if (isAdmin) return 'admin';
-    return 'directory';
-  });
+  const { user, loading, isPatient, isDoctor, isHospital, isAdmin } = useAuth();
 
-  const [aiConfig, setAiConfig] = useState(null);
+  const [activeTab, setActiveTabState] = useState(() => getTabFromHash() || 'directory');
 
-  const fetchAiConfig = async () => {
-    try {
-      const res = await API.get('/api/agent/config');
-      setAiConfig(res.data);
-    } catch (err) {
-      console.error('Failed to fetch AI configuration', err);
+  const setActiveTab = (tab) => {
+    setActiveTabState(tab);
+    const nextHash = TAB_TO_HASH[tab] || '#/doctors';
+    if (window.location.hash !== nextHash) {
+      window.location.hash = nextHash;
     }
   };
 
   useEffect(() => {
-    fetchAiConfig();
+    const onHashChange = () => {
+      const tab = getTabFromHash();
+      if (tab) setActiveTabState(tab);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  // Sync activeTab when user logs in or out
   useEffect(() => {
-    if (!user) {
-      setActiveTab('directory');
-    } else if (isPatient) {
-      setActiveTab('patient');
-    } else if (isDoctor) {
-      setActiveTab('doctor');
-    } else if (isHospital) {
-      setActiveTab('hospital');
-    } else if (isAdmin) {
-      setActiveTab('admin');
+    if (loading) return;
+    const roleDefault = isPatient
+      ? 'patient'
+      : isDoctor
+      ? 'doctor'
+      : isHospital
+      ? 'hospital'
+      : isAdmin
+      ? 'admin'
+      : 'directory';
+
+    if (!user && ['patient', 'doctor', 'hospital', 'admin'].includes(activeTab)) {
+      setActiveTab('login');
+      return;
     }
-  }, [user?.role]);
+    if (user && activeTab === 'login') {
+      setActiveTab(roleDefault);
+    }
+  }, [user, loading, isPatient, isDoctor, isHospital, isAdmin]);
+
+  const renderMain = () => {
+    if (activeTab === 'directory') {
+      return <DoctorAppointments onNavigateLogin={() => setActiveTab('login')} />;
+    }
+    if (activeTab === 'ai-assistant') {
+      return <AiHealthAssistant />;
+    }
+    if (activeTab === 'login') {
+      return <Login onSuccess={() => {}} />;
+    }
+    if (activeTab === 'patient') {
+      return user && isPatient ? <PatientPanel /> : <Login onSuccess={() => setActiveTab('patient')} />;
+    }
+    if (activeTab === 'doctor') {
+      return user && isDoctor ? <DoctorPanel /> : <Login onSuccess={() => setActiveTab('doctor')} />;
+    }
+    if (activeTab === 'hospital') {
+      return user && isHospital ? <HospitalPanel /> : <Login onSuccess={() => setActiveTab('hospital')} />;
+    }
+    if (activeTab === 'admin') {
+      return user && isAdmin ? <AdminPanel /> : <Login onSuccess={() => setActiveTab('admin')} />;
+    }
+    return <DoctorAppointments onNavigateLogin={() => setActiveTab('login')} />;
+  };
 
   return (
-    <div className="app-container" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', backgroundColor: 'var(--bg-main)' }}>
-      <Navbar 
-        activeTab={activeTab} 
-        setActiveTab={setActiveTab}
-      />
-
-      <main className="main-content" style={{ flex: 1, padding: '24px 16px', width: '100%', maxWidth: 1280, margin: '0 auto' }}>
-        {/* Guest / Public: Specialist Doctor Directory & Booking */}
-        {activeTab === 'directory' && (
-          <DoctorAppointments />
-        )}
-
-        {/* Role 1: Patient Panel */}
-        {activeTab === 'patient' && (
-          <PatientPanel />
-        )}
-
-        {/* Role 2: Doctor Panel */}
-        {activeTab === 'doctor' && (
-          <DoctorPanel />
-        )}
-
-        {/* Role 3: Hospital Panel */}
-        {activeTab === 'hospital' && (
-          <HospitalPanel />
-        )}
-
-        {/* Role 4: Super Admin Panel */}
-        {activeTab === 'admin' && (
-          <AdminPanel 
-            aiConfig={aiConfig}
-            onRefreshConfig={fetchAiConfig}
-          />
-        )}
-
-        {/* Conversational AI Health Assistant */}
-        {activeTab === 'ai-assistant' && (
-          <AiHealthAssistant />
-        )}
-
-        {/* Login / Register */}
-        {activeTab === 'login' && (
-          <Login onSuccess={() => {
-            fetchAiConfig();
-          }} />
-        )}
+    <div className="app-container">
+      <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
+      <main className="main-content">
+        <Suspense fallback={<ListSkeleton rows={4} />}>
+          {renderMain()}
+        </Suspense>
       </main>
-
-      {/* Handcrafted Footer with Anas Siddiqui Attribution */}
       <Footer setActiveTab={setActiveTab} />
     </div>
   );
