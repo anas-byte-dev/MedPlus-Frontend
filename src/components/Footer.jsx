@@ -139,10 +139,20 @@ export const Footer = ({ setActiveTab }) => {
               <Phone size={14} color="var(--danger)" />
               <span>Emergency Services: <strong>108 / 112</strong></span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13 }}>
+            <a
+              href="tel:+917256996846"
+              style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, color: 'var(--text-secondary)', textDecoration: 'none' }}
+            >
+              <Phone size={14} color="var(--accent-blue)" />
+              <span className="mono-code">+91 72569 96846</span>
+            </a>
+            <a
+              href="mailto:anassidd7256@gmail.com"
+              style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, color: 'var(--text-secondary)', textDecoration: 'none' }}
+            >
               <Mail size={14} color="var(--accent-blue)" />
               <span>anassidd7256@gmail.com</span>
-            </div>
+            </a>
           </div>
         </div>
       </section>
