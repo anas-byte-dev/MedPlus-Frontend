@@ -1,10 +1,21 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Stethoscope, CalendarCheck, Building2, Clock, ChevronDown, ChevronUp, Eye } from 'lucide-react';
+import {
+  Stethoscope,
+  CalendarCheck,
+  Search,
+  X,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  FileCheck2,
+  MapPin,
+} from 'lucide-react';
 import API, { fetchDoctorBootstrap } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useDebounce } from '../hooks/useDebounce';
 import { DoctorCard } from '../components/doctors/DoctorCard';
 import { DoctorFilters } from '../components/doctors/DoctorFilters';
+import { DoctorProfileModal } from '../components/doctors/DoctorProfileModal';
 import { BookingModal } from '../components/appointments/BookingModal';
 import { AppointmentList } from '../components/appointments/AppointmentList';
 import { DoctorCardSkeleton } from '../components/ui/Skeleton';
@@ -27,10 +38,11 @@ export const DoctorAppointments = ({ onNavigateLogin, onAppointmentBooked, hideC
   const [selectedSpecialty, setSelectedSpecialty] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedQuery = useDebounce(searchQuery, 200);
-  const [sortBy, setSortBy] = useState('recommended');
-  const [visibleCount, setVisibleCount] = useState(6);
+  const [sortBy, setSortBy] = useState('experience');
+  const [visibleCount, setVisibleCount] = useState(8);
 
-  const [bookingDoctor, setBookingDoctor] = useState(null);
+  const [profileDoctor, setProfileDoctor] = useState(null);
+  const [bookingContext, setBookingContext] = useState(null); // { doctor, date, slot }
 
   const [appointments, setAppointments] = useState([]);
   const [loadingAppointments, setLoadingAppointments] = useState(false);
@@ -83,7 +95,7 @@ export const DoctorAppointments = ({ onNavigateLogin, onAppointmentBooked, hideC
   }, [viewMode, isAuthenticated]);
 
   useEffect(() => {
-    setVisibleCount(6);
+    setVisibleCount(8);
   }, [selectedCity, selectedHospital, selectedSpecialty, debouncedQuery, sortBy]);
 
   const filteredAndSortedDoctors = useMemo(() => {
@@ -103,12 +115,13 @@ export const DoctorAppointments = ({ onNavigateLogin, onAppointmentBooked, hideC
     });
 
     return [...filtered].sort((a, b) => {
-      if (sortBy === 'experience') return (b.experienceYears || 0) - (a.experienceYears || 0);
       if (sortBy === 'fee-asc') return (a.consultationFee || 0) - (b.consultationFee || 0);
       if (sortBy === 'fee-desc') return (b.consultationFee || 0) - (a.consultationFee || 0);
       if (sortBy === 'name') return (a.name || '').localeCompare(b.name || '');
-      if ((b.rating || 0) !== (a.rating || 0)) return (b.rating || 0) - (a.rating || 0);
-      return (b.experienceYears || 0) - (a.experienceYears || 0);
+      // Default: seniority / experienceYears desc, then alphabetical
+      const expDiff = (b.experienceYears || 0) - (a.experienceYears || 0);
+      if (expDiff !== 0) return expDiff;
+      return (a.name || '').localeCompare(b.name || '');
     });
   }, [doctors, selectedCity, selectedHospital, selectedSpecialty, debouncedQuery, sortBy]);
 
@@ -120,216 +133,326 @@ export const DoctorAppointments = ({ onNavigateLogin, onAppointmentBooked, hideC
     setSelectedHospital('');
     setSelectedSpecialty('');
     setSearchQuery('');
-    setSortBy('recommended');
-    setVisibleCount(6);
+    setSortBy('experience');
+    setVisibleCount(8);
   };
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18, paddingBottom: 32 }}>
-      <section className="surface-card" style={{ padding: '22px 20px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
-          <div style={{ maxWidth: 700 }}>
-            <h1 style={{ fontWeight: 800, color: 'var(--text-main)', marginBottom: 6 }}>
-              Specialist Consultations & OPD Scheduling
-            </h1>
-            <p style={{ color: 'var(--text-secondary)', fontSize: 14, lineHeight: 1.55, marginBottom: 12 }}>
-              Find verified physicians across {cities.length > 0 ? cities.join(', ') : 'regional medical centers'} and book an in-person or telehealth consultation with an instant OPD pass.
-            </p>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap', fontSize: 12.5, color: 'var(--text-muted)' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Stethoscope size={15} color="var(--success)" />
-                <span>{doctors.length} Specialist Doctors</span>
-              </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Building2 size={15} color="var(--accent-blue)" />
-                <span>{hospitals.length} Hospitals & Clinics</span>
-              </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Clock size={15} color="var(--warning)" />
-                <span>Printable A4 OPD Passes</span>
-              </span>
-            </div>
-          </div>
+  const quickSpecialties = useMemo(() => specialties.slice(0, 5), [specialties]);
 
-          {!hideConsultationsTab && (
-            <div
-              style={{
-                display: 'flex',
-                backgroundColor: 'var(--bg-muted)',
-                padding: 4,
-                borderRadius: 10,
-                border: '1px solid var(--border)',
-                gap: 4,
-                width: '100%',
-                maxWidth: 360,
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => setViewMode('directory')}
-                className={`btn btn-sm ${viewMode === 'directory' ? 'btn-primary' : 'btn-secondary'}`}
-                style={{ flex: 1 }}
-              >
-                <Stethoscope size={14} />
-                <span>Browse Doctors ({doctors.length})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('my-appointments')}
-                className={`btn btn-sm ${viewMode === 'my-appointments' ? 'btn-primary' : 'btn-secondary'}`}
-                style={{ flex: 1 }}
-              >
-                <CalendarCheck size={14} />
-                <span>{isAuthenticated ? 'My Consultations' : 'Track Pass'}</span>
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
+  const directorySection = (
+    <div
+      className="directory-workspace"
+      style={hideConsultationsTab ? { padding: '8px 0 24px', maxWidth: 'none' } : undefined}
+    >
+      <DoctorFilters
+        selectedCity={selectedCity}
+        setSelectedCity={setSelectedCity}
+        selectedHospital={selectedHospital}
+        setSelectedHospital={setSelectedHospital}
+        selectedSpecialty={selectedSpecialty}
+        setSelectedSpecialty={setSelectedSpecialty}
+        sortBy={sortBy}
+        setSortBy={setSortBy}
+        cities={cities}
+        cityCounts={cityCounts}
+        totalDoctors={doctors.length}
+        hospitals={hospitals}
+        specialties={specialties}
+        hasActiveFilters={hasActiveFilters}
+        onClearFilters={handleClearFilters}
+      />
 
-      {viewMode === 'directory' || hideConsultationsTab ? (
-        <>
-          <DoctorFilters
-            searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
-            selectedCity={selectedCity}
-            setSelectedCity={setSelectedCity}
-            selectedHospital={selectedHospital}
-            setSelectedHospital={setSelectedHospital}
-            selectedSpecialty={selectedSpecialty}
-            setSelectedSpecialty={setSelectedSpecialty}
-            sortBy={sortBy}
-            setSortBy={setSortBy}
-            cities={cities}
-            cityCounts={cityCounts}
-            totalDoctors={doctors.length}
-            hospitals={hospitals}
-            specialties={specialties}
-            hasActiveFilters={hasActiveFilters}
-            onClearFilters={handleClearFilters}
-          />
-
-          {loading ? (
-            <div className="doctors-grid">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <DoctorCardSkeleton key={idx} />
-              ))}
-            </div>
-          ) : error ? (
-            <ErrorBanner message={error} onRetry={() => loadDirectory(true)} />
-          ) : filteredAndSortedDoctors.length === 0 ? (
-            <EmptyState
-              icon={Stethoscope}
-              title="No specialists match your filters"
-              description="Try clearing a city, hospital, or specialty filter to see more physicians."
-              action={
-                <button type="button" onClick={handleClearFilters} className="btn btn-secondary btn-sm">
-                  Clear All Filters
-                </button>
-              }
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+        <div
+          style={{
+            display: 'flex',
+            gap: 12,
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <div style={{ flex: '1 1 280px', position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <Search size={16} color="var(--text-muted)" style={{ position: 'absolute', left: 12, pointerEvents: 'none' }} />
+            <input
+              type="search"
+              aria-label="Search specialists"
+              placeholder="Search by doctor name, specialty, qualification, or hospital..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{ paddingLeft: 36, paddingRight: searchQuery ? 34 : 12 }}
             />
-          ) : (
-            <>
-              <div
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearchQuery('')}
                 style={{
+                  position: 'absolute',
+                  right: 10,
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--text-muted)',
+                  cursor: 'pointer',
                   display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: 10,
-                  padding: '8px 14px',
-                  borderRadius: 10,
-                  backgroundColor: 'var(--bg-muted)',
-                  border: '1px solid var(--border)',
-                  fontSize: 13,
-                  color: 'var(--text-secondary)',
                 }}
               >
-                <span>
-                  Showing <strong>{displayedDoctors.length}</strong> of{' '}
-                  <strong>{filteredAndSortedDoctors.length}</strong> specialists
-                  {selectedCity ? ` in ${selectedCity}` : ''}
-                </span>
-                {visibleCount < filteredAndSortedDoctors.length && (
+                <X size={15} />
+              </button>
+            )}
+          </div>
+
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span>
+              Showing <strong className="mono-code">{displayedDoctors.length}</strong> of{' '}
+              <strong className="mono-code">{filteredAndSortedDoctors.length}</strong> specialists
+              {selectedCity ? ` in ${selectedCity}` : ''}
+            </span>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="doctor-list-container" style={{ padding: 16 }}>
+            <DoctorCardSkeleton count={4} />
+          </div>
+        ) : error ? (
+          <ErrorBanner message={error} onRetry={() => loadDirectory(true)} />
+        ) : filteredAndSortedDoctors.length === 0 ? (
+          <EmptyState
+            icon={Stethoscope}
+            title="No specialists match those filters"
+            description="Adjust your city, specialty, or hospital filters to view available physicians."
+            action={
+              hasActiveFilters && (
+                <button type="button" onClick={handleClearFilters} className="btn btn-primary btn-sm">
+                  Reset All Filters
+                </button>
+              )
+            }
+          />
+        ) : (
+          <>
+            <div className="doctor-list-container">
+              {displayedDoctors.map((doctor) => (
+                <DoctorCard
+                  key={doctor.id}
+                  doctor={doctor}
+                  onViewProfile={(doc) => setProfileDoctor(doc)}
+                  onBook={(doc) => setBookingContext({ doctor: doc, date: null, slot: null })}
+                />
+              ))}
+            </div>
+
+            {filteredAndSortedDoctors.length > 8 && (
+              <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 6, flexWrap: 'wrap' }}>
+                {visibleCount < filteredAndSortedDoctors.length ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setVisibleCount((prev) => Math.min(prev + 8, filteredAndSortedDoctors.length))}
+                      className="btn btn-primary btn-sm"
+                    >
+                      <ChevronDown size={15} />
+                      <span>Load More ({Math.min(8, filteredAndSortedDoctors.length - visibleCount)})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVisibleCount(filteredAndSortedDoctors.length)}
+                      className="btn btn-secondary btn-sm"
+                    >
+                      <Eye size={14} />
+                      <span>Show All ({filteredAndSortedDoctors.length})</span>
+                    </button>
+                  </>
+                ) : (
                   <button
                     type="button"
-                    onClick={() => setVisibleCount(filteredAndSortedDoctors.length)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--accent-blue)',
-                      fontWeight: 700,
-                      fontSize: 12.5,
-                      cursor: 'pointer',
+                    onClick={() => {
+                      setVisibleCount(8);
+                      window.scrollTo({ top: 240, behavior: 'smooth' });
                     }}
+                    className="btn btn-secondary btn-sm"
                   >
-                    Show All ({filteredAndSortedDoctors.length})
+                    <ChevronUp size={15} />
+                    <span>Show Less</span>
                   </button>
                 )}
               </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
 
-              <div className="doctors-grid">
-                {displayedDoctors.map((doctor) => (
-                  <DoctorCard key={doctor.id} doctor={doctor} onBook={setBookingDoctor} />
-                ))}
+  return (
+    <div>
+      {!hideConsultationsTab && (
+        <section className="editorial-band">
+          <div className="hero-split">
+            <div>
+              <div
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.08em',
+                  color: 'var(--accent-blue)',
+                  marginBottom: 8,
+                }}
+              >
+                Verified Outpatient & Specialist Network
+              </div>
+              <h1 className="display-heading" style={{ fontSize: 'clamp(1.75rem, 3vw, 2.45rem)', marginBottom: 10 }}>
+                Book verified OPD consultations with live slot confirmation.
+              </h1>
+              <p style={{ fontSize: 15, color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: 16, maxWidth: 600 }}>
+                Compare physicians across {cities.length > 0 ? cities.join(', ') : 'regional medical centers'}, inspect live consulting hours, and reserve an atomic single-holder OPD pass.
+              </p>
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '8px 20px',
+                  fontSize: 12.5,
+                  color: 'var(--text-muted)',
+                  marginBottom: 16,
+                }}
+              >
+                <span>1. Select city & specialty</span>
+                <span>2. Inspect live IST slots</span>
+                <span>3. Receive printable OPD pass</span>
               </div>
 
-              {filteredAndSortedDoctors.length > 6 && (
-                <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 8, flexWrap: 'wrap' }}>
-                  {visibleCount < filteredAndSortedDoctors.length ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setVisibleCount((prev) => Math.min(prev + 6, filteredAndSortedDoctors.length))}
-                        className="btn btn-primary btn-sm"
-                      >
-                        <ChevronDown size={15} />
-                        <span>Load More ({Math.min(6, filteredAndSortedDoctors.length - visibleCount)})</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setVisibleCount(filteredAndSortedDoctors.length)}
-                        className="btn btn-secondary btn-sm"
-                      >
-                        <Eye size={14} />
-                        <span>View All ({filteredAndSortedDoctors.length})</span>
-                      </button>
-                    </>
-                  ) : (
+              {quickSpecialties.length > 0 && viewMode === 'directory' && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                  <span style={{ fontSize: 11.5, color: 'var(--text-dim)', marginRight: 4, fontWeight: 600 }}>
+                    Common departments:
+                  </span>
+                  {quickSpecialties.map((spec) => (
                     <button
+                      key={spec}
                       type="button"
-                      onClick={() => {
-                        setVisibleCount(6);
-                        window.scrollTo({ top: 260, behavior: 'smooth' });
-                      }}
-                      className="btn btn-secondary btn-sm"
+                      onClick={() => setSelectedSpecialty(selectedSpecialty === spec ? '' : spec)}
+                      className={`btn btn-sm ${selectedSpecialty === spec ? 'btn-primary' : 'btn-secondary'}`}
+                      style={{ padding: '4px 10px', fontSize: 12 }}
                     >
-                      <ChevronUp size={15} />
-                      <span>Collapse List</span>
+                      {spec}
                     </button>
-                  )}
+                  ))}
                 </div>
               )}
-            </>
-          )}
-        </>
-      ) : (
-        <AppointmentList
-          appointments={appointments}
-          loading={loadingAppointments}
-          error={appointmentsError}
-          onRetry={fetchAppointments}
-          onExploreDoctors={() => setViewMode('directory')}
-          isAuthenticated={isAuthenticated}
-          onNavigateLogin={onNavigateLogin}
-          onRefreshAfterCancel={fetchAppointments}
-        />
+            </div>
+
+            <div
+              className="surface-card"
+              style={{
+                padding: 18,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 14,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 10 }}>
+                <span style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+                  Regional Network Coverage
+                </span>
+                <FileCheck2 size={15} color="var(--primary)" />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+                <div>
+                  <div className="mono-code" style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-main)' }}>
+                    {doctors.length || '—'}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Specialists</div>
+                </div>
+                <div>
+                  <div className="mono-code" style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-main)' }}>
+                    {hospitals.length || '—'}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Hospitals</div>
+                </div>
+                <div>
+                  <div className="mono-code" style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-main)' }}>
+                    {cities.length || '—'}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Cities</div>
+                </div>
+              </div>
+
+              {cities.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 11.5, color: 'var(--text-muted)' }}>
+                  <MapPin size={13} style={{ flexShrink: 0, marginTop: 2 }} />
+                  <span>{cities.join(' · ')}</span>
+                </div>
+              )}
+
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 8,
+                  paddingTop: 10,
+                  borderTop: '1px solid var(--border-subtle)',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setViewMode('directory')}
+                  className={`btn btn-sm ${viewMode === 'directory' ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ flex: 1 }}
+                >
+                  <Stethoscope size={14} />
+                  <span>Directory</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('my-appointments')}
+                  className={`btn btn-sm ${viewMode === 'my-appointments' ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ flex: 1 }}
+                >
+                  <CalendarCheck size={14} />
+                  <span>{isAuthenticated ? 'My Passes' : 'Track Pass'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
       )}
 
+      {viewMode === 'directory' || hideConsultationsTab ? (
+        directorySection
+      ) : (
+        <div className="page-shell">
+          <AppointmentList
+            appointments={appointments}
+            loading={loadingAppointments}
+            error={appointmentsError}
+            onRetry={fetchAppointments}
+            onExploreDoctors={() => setViewMode('directory')}
+            isAuthenticated={isAuthenticated}
+            onNavigateLogin={onNavigateLogin}
+            onRefreshAfterCancel={fetchAppointments}
+          />
+        </div>
+      )}
+
+      <DoctorProfileModal
+        doctor={profileDoctor}
+        onClose={() => setProfileDoctor(null)}
+        onBookSlot={(doc, date, slot) => {
+          setProfileDoctor(null);
+          setBookingContext({ doctor: doc, date, slot });
+        }}
+      />
+
       <BookingModal
-        doctor={bookingDoctor}
+        doctor={bookingContext?.doctor || null}
+        initialDate={bookingContext?.date || null}
+        initialSlot={bookingContext?.slot || null}
         user={user}
-        onClose={() => setBookingDoctor(null)}
+        onClose={() => setBookingContext(null)}
         onBooked={(apt) => {
           if (isAuthenticated) fetchAppointments();
           onAppointmentBooked?.(apt);

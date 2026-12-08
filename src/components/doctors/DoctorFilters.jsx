@@ -1,9 +1,7 @@
-import React from 'react';
-import { Search, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { SlidersHorizontal, RotateCcw, ChevronDown, ChevronUp } from 'lucide-react';
 
 export const DoctorFilters = ({
-  searchQuery,
-  setSearchQuery,
   selectedCity,
   setSelectedCity,
   selectedHospital,
@@ -20,144 +18,209 @@ export const DoctorFilters = ({
   hasActiveFilters,
   onClearFilters,
 }) => {
-  return (
-    <section
-      className="surface-card"
-      aria-label="Filter specialists"
-      style={{ padding: 16, marginBottom: 20 }}
-    >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ flex: '1 1 280px', position: 'relative', display: 'flex', alignItems: 'center' }}>
-            <Search size={16} color="var(--text-muted)" style={{ position: 'absolute', left: 12, pointerEvents: 'none' }} />
-            <input
-              type="search"
-              aria-label="Search specialists"
-              placeholder="Search by doctor name, specialty, qualification, hospital, or city..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{ paddingLeft: 36, paddingRight: searchQuery ? 34 : 12 }}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => setSearchQuery('')}
-                style={{
-                  position: 'absolute',
-                  right: 10,
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-muted)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                }}
-              >
-                <X size={15} />
-              </button>
-            )}
-          </div>
+  const [mobileOpen, setMobileOpen] = useState(false);
 
-          <div className="pill-scroll-bar" role="group" aria-label="Filter by city">
-            <span style={{ fontSize: 12, color: 'var(--text-muted)', marginRight: 4, fontWeight: 600, flexShrink: 0 }}>
-              Location:
-            </span>
-            <button
-              type="button"
-              onClick={() => setSelectedCity('')}
-              className={`btn btn-sm ${selectedCity === '' ? 'btn-primary' : 'btn-secondary'}`}
-              style={{ borderRadius: 999, padding: '5px 12px', fontSize: 12 }}
-            >
-              All ({totalDoctors})
-            </button>
-            {cities.map((city) => (
+  const filterControls = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div>
+        <div
+          style={{
+            fontSize: 11,
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            letterSpacing: '0.06em',
+            color: 'var(--text-muted)',
+            marginBottom: 8,
+          }}
+        >
+          City / OPD Network
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }} role="radiogroup" aria-label="Filter by city">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={selectedCity === ''}
+            onClick={() => setSelectedCity('')}
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+              padding: '7px 10px',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid',
+              borderColor: selectedCity === '' ? 'var(--primary)' : 'transparent',
+              backgroundColor: selectedCity === '' ? 'var(--accent-blue-light)' : 'transparent',
+              color: selectedCity === '' ? 'var(--accent-blue)' : 'var(--text-secondary)',
+              fontSize: 13,
+              fontWeight: selectedCity === '' ? 700 : 500,
+              cursor: 'pointer',
+              textAlign: 'left',
+            }}
+          >
+            <span>All Locations</span>
+            <span className="mono-code" style={{ fontSize: 11.5 }}>{totalDoctors}</span>
+          </button>
+
+          {cities.map((city) => {
+            const active = selectedCity === city;
+            return (
               <button
                 key={city}
                 type="button"
+                role="radio"
+                aria-checked={active}
                 onClick={() => setSelectedCity(city)}
-                className={`btn btn-sm ${selectedCity === city ? 'btn-primary' : 'btn-secondary'}`}
-                style={{ borderRadius: 999, padding: '5px 12px', fontSize: 12 }}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  width: '100%',
+                  padding: '7px 10px',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid',
+                  borderColor: active ? 'var(--primary)' : 'transparent',
+                  backgroundColor: active ? 'var(--accent-blue-light)' : 'transparent',
+                  color: active ? 'var(--accent-blue)' : 'var(--text-secondary)',
+                  fontSize: 13,
+                  fontWeight: active ? 700 : 500,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                }}
               >
-                {city} {cityCounts?.[city] != null ? `(${cityCounts[city]})` : ''}
+                <span>{city}</span>
+                {cityCounts?.[city] != null && (
+                  <span className="mono-code" style={{ fontSize: 11.5 }}>{cityCounts[city]}</span>
+                )}
               </button>
-            ))}
-          </div>
-        </div>
-
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-            gap: 10,
-            alignItems: 'end',
-            paddingTop: 10,
-            borderTop: '1px solid var(--border-subtle)',
-          }}
-        >
-          <div>
-            <label htmlFor="filter-hospital" style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)', marginBottom: 4, fontWeight: 700 }}>
-              HOSPITAL / CLINIC
-            </label>
-            <select
-              id="filter-hospital"
-              value={selectedHospital}
-              onChange={(e) => setSelectedHospital(e.target.value)}
-            >
-              <option value="">All Hospitals & Clinics</option>
-              {hospitals.map((h) => (
-                <option key={h} value={h}>{h}</option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="filter-specialty" style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)', marginBottom: 4, fontWeight: 700 }}>
-              SPECIALTY / DEPARTMENT
-            </label>
-            <select
-              id="filter-specialty"
-              value={selectedSpecialty}
-              onChange={(e) => setSelectedSpecialty(e.target.value)}
-            >
-              <option value="">All Specialties</option>
-              {specialties.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="filter-sort" style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)', marginBottom: 4, fontWeight: 700 }}>
-              SORT BY
-            </label>
-            <select
-              id="filter-sort"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-            >
-              <option value="recommended">Recommended (Rating & Experience)</option>
-              <option value="experience">Most Experienced</option>
-              <option value="fee-asc">Consultation Fee: Low to High</option>
-              <option value="fee-desc">Consultation Fee: High to Low</option>
-              <option value="name">Name (A–Z)</option>
-            </select>
-          </div>
-
-          {hasActiveFilters && (
-            <div>
-              <button
-                type="button"
-                onClick={onClearFilters}
-                className="btn btn-secondary btn-sm"
-                style={{ width: '100%', padding: '9px 12px', color: 'var(--danger)' }}
-              >
-                <X size={14} />
-                <span>Reset Filters</span>
-              </button>
-            </div>
-          )}
+            );
+          })}
         </div>
       </div>
-    </section>
+
+      <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 14 }}>
+        <label
+          htmlFor="filter-specialty"
+          style={{
+            display: 'block',
+            fontSize: 11,
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            letterSpacing: '0.06em',
+            color: 'var(--text-muted)',
+            marginBottom: 6,
+          }}
+        >
+          Medical Specialty
+        </label>
+        <select
+          id="filter-specialty"
+          value={selectedSpecialty}
+          onChange={(e) => setSelectedSpecialty(e.target.value)}
+        >
+          <option value="">All Specialties ({specialties.length})</option>
+          {specialties.map((spec) => (
+            <option key={spec} value={spec}>
+              {spec}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label
+          htmlFor="filter-hospital"
+          style={{
+            display: 'block',
+            fontSize: 11,
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            letterSpacing: '0.06em',
+            color: 'var(--text-muted)',
+            marginBottom: 6,
+          }}
+        >
+          Hospital or Clinic
+        </label>
+        <select
+          id="filter-hospital"
+          value={selectedHospital}
+          onChange={(e) => setSelectedHospital(e.target.value)}
+        >
+          <option value="">All Hospitals ({hospitals.length})</option>
+          {hospitals.map((hosp) => (
+            <option key={hosp} value={hosp}>
+              {hosp}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label
+          htmlFor="filter-sort"
+          style={{
+            display: 'block',
+            fontSize: 11,
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            letterSpacing: '0.06em',
+            color: 'var(--text-muted)',
+            marginBottom: 6,
+          }}
+        >
+          Order Directory By
+        </label>
+        <select id="filter-sort" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+          <option value="experience">Seniority (Most Experienced)</option>
+          <option value="fee-asc">Consultation Fee: Low to High</option>
+          <option value="fee-desc">Consultation Fee: High to Low</option>
+          <option value="name">Doctor Name (A–Z)</option>
+        </select>
+      </div>
+
+      {hasActiveFilters && (
+        <button
+          type="button"
+          onClick={onClearFilters}
+          className="btn btn-secondary btn-sm"
+          style={{ width: '100%' }}
+        >
+          <RotateCcw size={13} />
+          <span>Reset All Filters</span>
+        </button>
+      )}
+    </div>
+  );
+
+  return (
+    <aside className="filter-rail" aria-label="Directory filters">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 700, fontSize: 13.5, color: 'var(--text-main)' }}>
+          <SlidersHorizontal size={15} color="var(--accent-blue)" />
+          <span>Refine Specialists</span>
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm mobile-only"
+          onClick={() => setMobileOpen((prev) => !prev)}
+          aria-expanded={mobileOpen}
+        >
+          <span>{mobileOpen ? 'Hide' : 'Filters'}</span>
+          {mobileOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </button>
+      </div>
+
+      <div className="desktop-only" style={{ flexDirection: 'column', gap: 16 }}>
+        {filterControls}
+      </div>
+
+      {mobileOpen && (
+        <div className="mobile-only" style={{ flexDirection: 'column', gap: 16 }}>
+          {filterControls}
+        </div>
+      )}
+    </aside>
   );
 };

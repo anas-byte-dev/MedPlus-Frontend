@@ -10,7 +10,6 @@ import {
   RefreshCw,
   Bed,
   Download,
-  Star,
 } from 'lucide-react';
 import API, { invalidateDoctorBootstrapCache } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -241,54 +240,37 @@ export const HospitalPanel = () => {
               description='Click "Add Doctor" to onboard an attending specialist.'
             />
           ) : (
-            <div className="doctors-grid">
+            <div className="doctor-list-container">
               {filteredDoctors.map((doc) => (
-                <div key={doc.id} className="doctor-card">
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                      <div>
-                        <h3 style={{ fontSize: 15.5, fontWeight: 700, margin: 0 }}>{doc.name}</h3>
-                        <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0' }}>
-                          {doc.designation || 'Consultant Specialist'}
-                        </p>
-                      </div>
+                <div key={doc.id} className="doctor-row">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <h3 style={{ fontSize: 15.5, fontWeight: 700, margin: 0 }}>{doc.name}</h3>
                       <StatusBadge status="CONFIRMED" label={doc.verified !== false ? 'Verified' : 'Pending'} />
-                    </div>
-
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                       <span className="badge badge-blue">{doc.specialty}</span>
                       {doc.qualifications && <span className="badge badge-secondary">{doc.qualifications}</span>}
                     </div>
-
-                    <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                      {doc.designation || 'Consultant Specialist'}
+                      {doc.experienceYears ? ` · ${doc.experienceYears} years experience` : ''}
+                    </div>
+                    <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', display: 'flex', flexWrap: 'wrap', gap: '6px 16px' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                         <Clock size={13} color="var(--text-dim)" />
-                        <span>{doc.availableDays || 'Mon - Sat'} • {doc.availableTimeSlots || 'OPD Hours'}</span>
+                        <span>{doc.availableDays || 'Mon - Sat'} · {doc.availableTimeSlots || 'OPD Hours'}</span>
                       </span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                         <MapPin size={13} color="var(--text-dim)" />
                         <span>{doc.address || doc.city}</span>
                       </span>
                     </div>
                   </div>
 
-                  <div
-                    style={{
-                      paddingTop: 10,
-                      borderTop: '1px solid var(--border-subtle)',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      fontSize: 13,
-                    }}
-                  >
-                    <span>
-                      Fee: <strong style={{ color: 'var(--success)' }}>₹{doc.consultationFee || 600}</strong>
-                    </span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--warning)', fontWeight: 700, fontSize: 12 }}>
-                      <Star size={13} fill="currentColor" />
-                      <span>{doc.rating || 4.8}</span>
-                    </span>
+                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                    <div style={{ fontSize: 11, color: 'var(--text-dim)', textTransform: 'uppercase' }}>OPD Fee</div>
+                    <strong className="mono-code" style={{ fontSize: 16, color: 'var(--success)' }}>
+                      ₹{doc.consultationFee || 600}
+                    </strong>
                   </div>
                 </div>
               ))}

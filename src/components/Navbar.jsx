@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import {
-  HeartPulse,
   Stethoscope,
   Building2,
   Shield,
   LogOut,
   LogIn,
-  Sparkles,
+  MessageSquareHeart,
   Menu,
   X,
   Calendar,
@@ -16,6 +15,13 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+
+const BrandMark = () => (
+  <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+    <rect width="28" height="28" rx="6" fill="var(--primary)" />
+    <path d="M14 7V21M7 14H21" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
+  </svg>
+);
 
 export const Navbar = ({ activeTab, setActiveTab }) => {
   const { user, logout, isDoctor, isHospital, isPatient, isAdmin } = useAuth();
@@ -31,22 +37,22 @@ export const Navbar = ({ activeTab, setActiveTab }) => {
 
   const navItems = !user
     ? [
-        { id: 'directory', label: 'Find Doctors', icon: Stethoscope },
-        { id: 'ai-assistant', label: 'Health Assistant', icon: Sparkles },
+        { id: 'directory', label: 'Find Specialists', icon: Stethoscope },
+        { id: 'ai-assistant', label: 'Health Guidance', icon: MessageSquareHeart },
       ]
     : isPatient
     ? [
-        { id: 'directory', label: 'Find Doctors', icon: Stethoscope },
-        { id: 'patient', label: 'Patient Portal', icon: Calendar },
-        { id: 'ai-assistant', label: 'Health Assistant', icon: Sparkles },
+        { id: 'directory', label: 'Find Specialists', icon: Stethoscope },
+        { id: 'patient', label: 'My Appointments', icon: Calendar },
+        { id: 'ai-assistant', label: 'Health Guidance', icon: MessageSquareHeart },
       ]
     : isDoctor
-    ? [{ id: 'doctor', label: 'OPD Queue', icon: Stethoscope }]
+    ? [{ id: 'doctor', label: 'OPD Schedule', icon: Stethoscope }]
     : isHospital
     ? [{ id: 'hospital', label: 'Hospital Operations', icon: Building2 }]
     : isAdmin
     ? [{ id: 'admin', label: 'Admin Console', icon: Shield }]
-    : [{ id: 'directory', label: 'Find Doctors', icon: Stethoscope }];
+    : [{ id: 'directory', label: 'Find Specialists', icon: Stethoscope }];
 
   return (
     <header
@@ -63,86 +69,75 @@ export const Navbar = ({ activeTab, setActiveTab }) => {
         style={{
           maxWidth: 1280,
           margin: '0 auto',
-          padding: '0 16px',
-          height: 64,
+          padding: '0 20px',
+          height: 62,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 12,
+          gap: 16,
         }}
       >
-        <button
-          type="button"
-          onClick={() => handleTabClick(homeTab)}
-          style={{
-            background: 'none',
-            border: 'none',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            cursor: 'pointer',
-            flexShrink: 0,
-            textAlign: 'left',
-          }}
-        >
-          <div
+        <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
+          <button
+            type="button"
+            onClick={() => handleTabClick(homeTab)}
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: 9,
-              backgroundColor: 'var(--primary)',
-              color: '#ffffff',
+              background: 'none',
+              border: 'none',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
+              gap: 10,
+              cursor: 'pointer',
+              flexShrink: 0,
+              textAlign: 'left',
             }}
           >
-            <HeartPulse size={20} />
-          </div>
-          <div>
-            <span style={{ fontSize: 17.5, fontWeight: 800, color: 'var(--text-main)', letterSpacing: -0.3, display: 'block', lineHeight: 1.1 }}>
-              MedPlus
-            </span>
-            <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 500 }} className="hide-on-mobile">
-              Specialist Healthcare & OPD
-            </span>
-          </div>
-        </button>
+            <BrandMark />
+            <div>
+              <span style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-main)', letterSpacing: -0.3, display: 'block', lineHeight: 1.1 }}>
+                MedPlus
+              </span>
+              <span style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 600, letterSpacing: '0.02em' }} className="hide-on-mobile">
+                OPD &amp; Specialist Care
+              </span>
+            </div>
+          </button>
 
-        <nav className="desktop-only" aria-label="Main navigation" style={{ alignItems: 'center', gap: 6 }}>
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleTabClick(item.id)}
-                className={`btn btn-sm ${activeTab === item.id ? 'btn-primary' : 'btn-secondary'}`}
-              >
-                <Icon size={14} />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+          <nav className="desktop-only" aria-label="Primary" style={{ alignItems: 'center', gap: 18 }}>
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleTabClick(item.id)}
+                  className={`nav-link ${activeTab === item.id ? 'active' : ''}`}
+                >
+                  <Icon size={15} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div
             className="desktop-theme-switcher"
             role="group"
-            aria-label="Display theme"
+            aria-label="Color theme"
             style={{
               alignItems: 'center',
               backgroundColor: 'var(--bg-muted)',
               padding: 2,
-              borderRadius: 9,
+              borderRadius: 8,
               border: '1px solid var(--border)',
             }}
           >
             {[
               { id: 'light', label: 'Light', icon: Sun },
               { id: 'dark', label: 'Dark', icon: Moon },
-              { id: 'eye-comfort', label: 'Sepia', icon: Eye },
+              { id: 'eye-comfort', label: 'Warm', icon: Eye },
             ].map((t) => {
               const Icon = t.icon;
               const active = theme === t.id;
@@ -152,10 +147,10 @@ export const Navbar = ({ activeTab, setActiveTab }) => {
                   type="button"
                   onClick={() => setTheme(t.id)}
                   aria-pressed={active}
-                  title={`${t.label} mode`}
+                  title={`${t.label} display mode`}
                   style={{
-                    padding: '5px 8px',
-                    borderRadius: 7,
+                    padding: '4px 8px',
+                    borderRadius: 6,
                     border: 'none',
                     background: active ? 'var(--card-bg)' : 'transparent',
                     color: active ? 'var(--text-main)' : 'var(--text-muted)',
@@ -175,13 +170,13 @@ export const Navbar = ({ activeTab, setActiveTab }) => {
           </div>
 
           {user ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <div style={{ textAlign: 'right', flexDirection: 'column' }} className="desktop-only">
-                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-main)', maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-main)', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {user.fullName || user.email}
                 </span>
                 <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>
-                  {isDoctor ? 'Physician' : isHospital ? 'Hospital' : isAdmin ? 'Admin' : 'Patient'}
+                  {isDoctor ? 'Physician' : isHospital ? 'Hospital' : isAdmin ? 'Administrator' : 'Patient'}
                 </span>
               </div>
               <button
@@ -198,8 +193,7 @@ export const Navbar = ({ activeTab, setActiveTab }) => {
           ) : (
             <button type="button" onClick={() => handleTabClick('login')} className="btn btn-primary btn-sm">
               <LogIn size={14} />
-              <span className="login-btn-full">Sign In</span>
-              <span className="login-btn-short">Sign In</span>
+              <span>Sign In</span>
             </button>
           )}
 
@@ -227,12 +221,12 @@ export const Navbar = ({ activeTab, setActiveTab }) => {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', backgroundColor: 'var(--bg-muted)', borderRadius: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>Theme:</span>
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>Display Mode</span>
             <div style={{ display: 'flex', gap: 4 }}>
               {[
                 { id: 'light', label: 'Light', icon: Sun },
                 { id: 'dark', label: 'Dark', icon: Moon },
-                { id: 'eye-comfort', label: 'Sepia', icon: Eye },
+                { id: 'eye-comfort', label: 'Warm', icon: Eye },
               ].map((t) => {
                 const Icon = t.icon;
                 return (

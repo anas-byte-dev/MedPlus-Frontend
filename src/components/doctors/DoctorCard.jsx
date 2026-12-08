@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, MapPin, Clock, Calendar, ShieldCheck, Info } from 'lucide-react';
+import { Building2, MapPin, Clock, Calendar, ShieldCheck, ArrowUpRight } from 'lucide-react';
 
 const getInitials = (name = '') => {
   const cleaned = name.replace(/^(Dr\.|Prof\.\s*\(Dr\.\))\s*/i, '').trim();
@@ -9,149 +9,142 @@ const getInitials = (name = '') => {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
 
-export const DoctorCard = ({ doctor, onBook }) => {
+export const DoctorCard = ({ doctor, onViewProfile, onBook }) => {
   const note = doctor.verificationNote || doctor.institutionalNotes;
 
   return (
-    <article className="doctor-card">
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <span
-            className="badge badge-blue"
-            style={{ maxWidth: '68%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-            title={doctor.specialty}
-          >
-            {doctor.specialty}
-          </span>
-          <span className="badge badge-secondary">{doctor.city}</span>
+    <article className="doctor-row" aria-label={doctor.name}>
+      <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', minWidth: 0 }}>
+        <div
+          aria-hidden="true"
+          style={{
+            width: 48,
+            height: 48,
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--bg-muted)',
+            border: '1px solid var(--border)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: 'var(--primary)',
+            fontFamily: 'var(--font-display)',
+            fontWeight: 700,
+            fontSize: 16,
+            flexShrink: 0,
+          }}
+        >
+          {getInitials(doctor.name)}
         </div>
 
-        <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+            <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-main)', margin: 0, lineHeight: 1.3 }}>
+              {doctor.name}
+            </h2>
+            {doctor.verified !== false && (
+              <span
+                title="Verified specialist"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 3,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  color: 'var(--success)',
+                }}
+              >
+                <ShieldCheck size={14} aria-hidden="true" />
+                Verified
+              </span>
+            )}
+            <span className="badge badge-blue">{doctor.specialty}</span>
+            <span className="badge badge-secondary">{doctor.city}</span>
+          </div>
+
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 8px', lineHeight: 1.45 }}>
+            {doctor.designation ? `${doctor.designation} · ` : ''}
+            {doctor.qualifications || 'Registered Clinical Specialist'}
+            {doctor.experienceYears ? ` · ${doctor.experienceYears} years experience` : ''}
+          </p>
+
           <div
-            aria-hidden="true"
             style={{
-              width: 44,
-              height: 44,
-              borderRadius: 10,
-              backgroundColor: 'var(--bg-muted)',
-              border: '1px solid var(--border)',
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--primary)',
-              fontWeight: 800,
-              fontSize: 14,
-              flexShrink: 0,
+              flexWrap: 'wrap',
+              gap: '6px 18px',
+              fontSize: 12.5,
+              color: 'var(--text-muted)',
             }}
           >
-            {getInitials(doctor.name)}
-          </div>
-
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <h2 style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--text-main)', lineHeight: 1.3, margin: 0 }}>
-                {doctor.name}
-              </h2>
-              {doctor.verified !== false && (
-                <ShieldCheck size={15} color="var(--success)" aria-label="Verified Specialist" style={{ flexShrink: 0 }} />
-              )}
-            </div>
-            {doctor.designation && (
-              <p style={{ fontSize: 12, color: 'var(--accent-blue)', fontWeight: 600, margin: '2px 0 0' }}>
-                {doctor.designation}
-              </p>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--text-main)', fontWeight: 500 }}>
+              <Building2 size={13} color="var(--accent-blue)" style={{ flexShrink: 0 }} />
+              <span>{doctor.hospital}</span>
+            </span>
+            {doctor.address && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <MapPin size={13} color="var(--text-dim)" style={{ flexShrink: 0 }} />
+                <span>{doctor.address}</span>
+              </span>
             )}
-            <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0' }}>
-              {doctor.qualifications || 'Certified Clinical Specialist'}
-              {doctor.experienceYears ? ` • ${doctor.experienceYears} yrs exp` : ''}
-            </p>
-          </div>
-        </div>
-
-        <div
-          style={{
-            backgroundColor: 'var(--bg-muted)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 10,
-            padding: '10px 12px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-            <Building2 size={13} color="var(--accent-blue)" style={{ flexShrink: 0 }} />
-            <span
-              style={{
-                fontSize: 12.5,
-                fontWeight: 700,
-                color: 'var(--text-main)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {doctor.hospital}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Calendar size={13} color="var(--text-dim)" style={{ flexShrink: 0 }} />
+              <span>{doctor.availableDays || 'Mon – Sat'}</span>
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Clock size={13} color="var(--text-dim)" style={{ flexShrink: 0 }} />
+              <span>{doctor.availableTimeSlots || 'Regular OPD Hours'}</span>
             </span>
           </div>
-          {doctor.address && (
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-              <MapPin size={13} color="var(--text-dim)" style={{ flexShrink: 0, marginTop: 2 }} />
-              <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                {doctor.address}
-              </span>
-            </div>
+
+          {note && (
+            <p style={{ fontSize: 11.5, color: 'var(--text-dim)', margin: '6px 0 0', lineHeight: 1.4 }}>
+              {note}
+            </p>
           )}
         </div>
+      </div>
 
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 8,
-            fontSize: 12,
-            color: 'var(--text-secondary)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
-            <Clock size={13} color="var(--warning)" style={{ flexShrink: 0 }} />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {doctor.availableDays || 'Mon - Sat'} • {doctor.availableTimeSlots || 'OPD Hours'}
-            </span>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-end',
+          gap: 10,
+          flexShrink: 0,
+        }}
+      >
+        <div style={{ textAlign: 'right' }}>
+          <div style={{ fontSize: 11, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            OPD Consultation Fee
           </div>
-          <div style={{ fontWeight: 700, color: 'var(--success)', fontSize: 14, flexShrink: 0 }}>
+          <div
+            className="mono-code"
+            style={{ fontSize: 17, fontWeight: 700, color: 'var(--text-main)' }}
+          >
             ₹{doctor.consultationFee || 600}
           </div>
         </div>
 
-        {note && (
-          <div
-            style={{
-              backgroundColor: 'var(--warning-light)',
-              border: '1px solid var(--border)',
-              borderRadius: 8,
-              padding: '6px 10px',
-              fontSize: 11,
-              color: 'var(--warning)',
-              lineHeight: 1.4,
-              display: 'flex',
-              gap: 6,
-            }}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {onViewProfile && (
+            <button
+              type="button"
+              onClick={() => onViewProfile(doctor)}
+              className="btn btn-secondary btn-sm"
+            >
+              <span>View Profile</span>
+              <ArrowUpRight size={13} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onBook(doctor)}
+            className="btn btn-primary btn-sm"
           >
-            <Info size={13} style={{ flexShrink: 0, marginTop: 1 }} />
-            <span>{note}</span>
-          </div>
-        )}
-      </div>
-
-      <div style={{ paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
-        <button
-          type="button"
-          onClick={() => onBook(doctor)}
-          className="btn btn-primary btn-sm"
-          style={{ width: '100%', padding: '9px 12px', fontSize: 13 }}
-        >
-          <Calendar size={14} />
-          <span>Book OPD Appointment</span>
-        </button>
+            <Calendar size={13} />
+            <span>Book Slot</span>
+          </button>
+        </div>
       </div>
     </article>
   );

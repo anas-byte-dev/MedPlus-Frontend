@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Building2,
   Activity,
@@ -9,23 +9,32 @@ import {
   Download,
   Printer,
   ArrowRight,
+  RefreshCw,
 } from 'lucide-react';
 import API from '../../api';
 import { Modal } from '../ui/Modal';
 import { downloadAppointmentPdf } from '../../utils/downloadPdf';
+import { getTodayIST } from '../doctors/DoctorProfileModal';
 
-const TIME_SLOTS = [
-  '09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM',
-  '12:00 PM', '02:00 PM', '02:30 PM', '03:00 PM', '04:00 PM', '05:00 PM',
-];
-
-export const BookingModal = ({ doctor, user, onClose, onBooked, onViewConsultations }) => {
-  const todayStr = new Date().toISOString().split('T')[0];
+export const BookingModal = ({
+  doctor,
+  user,
+  initialDate,
+  initialSlot,
+  onClose,
+  onBooked,
+  onViewConsultations,
+}) => {
+  const todayIST = getTodayIST();
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [confirmed, setConfirmed] = useState(null);
   const [copiedRef, setCopiedRef] = useState(false);
+
+  const [availability, setAvailability] = useState(null);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [slotsError, setSlotsError] = useState(null);
 
   const [formData, setFormData] = useState({
     patientName: '',
@@ -33,29 +42,69 @@ export const BookingModal = ({ doctor, user, onClose, onBooked, onViewConsultati
     patientEmail: '',
     patientAge: '',
     patientGender: 'Male',
-    appointmentDate: todayStr,
-    timeSlot: '10:00 AM',
+    appointmentDate: todayIST,
+    timeSlot: '',
     symptoms: '',
     consultationType: 'In-Person Clinic Visit',
   });
 
+  const loadAvailability = useCallback(async (docId, dateStr, preferredSlot = null) => {
+    if (!docId || !dateStr) return;
+    try {
+      setLoadingSlots(true);
+      setSlotsError(null);
+      const res = await API.get('/api/appointments/availability', {
+        params: { doctorId: docId, date: dateStr },
+        headers: { 'Cache-Control': 'no-cache' },
+      });
+      const data = res.data;
+      setAvailability(data);
+
+      const slots = data?.slots || [];
+      setFormData((prev) => {
+        const candidate = preferredSlot || prev.timeSlot;
+        const stillAvailable = slots.some((s) => s.time === candidate && s.available);
+        if (stillAvailable) {
+          return { ...prev, timeSlot: candidate };
+        }
+        const firstOpen = slots.find((s) => s.available);
+        return { ...prev, timeSlot: firstOpen ? firstOpen.time : '' };
+      });
+    } catch (err) {
+      setSlotsError(err.response?.data?.message || 'Unable to verify open slots right now.');
+    } finally {
+      setLoadingSlots(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (doctor) {
+      const targetDate = initialDate && initialDate >= todayIST ? initialDate : todayIST;
       setConfirmed(null);
       setError(null);
+      setAvailability(null);
       setFormData({
         patientName: user?.fullName || '',
         patientPhone: user?.phone || '',
         patientEmail: user?.email || '',
         patientAge: '',
         patientGender: 'Male',
-        appointmentDate: todayStr,
-        timeSlot: '10:00 AM',
+        appointmentDate: targetDate,
+        timeSlot: initialSlot || '',
         symptoms: '',
         consultationType: 'In-Person Clinic Visit',
       });
+      loadAvailability(doctor.id, targetDate, initialSlot || null);
     }
-  }, [doctor, user, todayStr]);
+  }, [doctor, user, initialDate, initialSlot, todayIST, loadAvailability]);
+
+  const handleDateChange = (nextDate) => {
+    setError(null);
+    setFormData((prev) => ({ ...prev, appointmentDate: nextDate, timeSlot: '' }));
+    if (doctor?.id && nextDate) {
+      loadAvailability(doctor.id, nextDate, null);
+    }
+  };
 
   const handleCopy = (refCode) => {
     navigator.clipboard.writeText(refCode);
@@ -79,8 +128,16 @@ export const BookingModal = ({ doctor, user, onClose, onBooked, onViewConsultati
       setError('Please enter a valid 10-digit mobile phone number.');
       return;
     }
-    if (!formData.appointmentDate || formData.appointmentDate < todayStr) {
+    if (!formData.appointmentDate || formData.appointmentDate < todayIST) {
       setError('Please choose today or a future appointment date.');
+      return;
+    }
+    if (availability && !availability.doctorAvailableOnDate) {
+      setError('The specialist does not hold OPD hours on this date. Please select another date.');
+      return;
+    }
+    if (!formData.timeSlot) {
+      setError('Please select an available time slot.');
       return;
     }
 
@@ -112,22 +169,34 @@ export const BookingModal = ({ doctor, user, onClose, onBooked, onViewConsultati
       setConfirmed(booked);
       onBooked?.(booked);
     } catch (err) {
-      const apiMsg = err.response?.data?.message
-        || (err.response?.data?.errors ? Object.values(err.response.data.errors).join(', ') : null)
-        || 'Unable to reserve appointment. Please verify inputs and try again.';
-      setError(apiMsg);
+      const status = err.response?.status;
+      const apiMsg =
+        err.response?.data?.message ||
+        (err.response?.data?.errors ? Object.values(err.response.data.errors).join(', ') : null) ||
+        'Unable to reserve appointment. Please verify inputs and try again.';
+
+      if (status === 409) {
+        setError(apiMsg);
+        // Immediately refresh live slot availability so the claimed slot disables in the UI
+        loadAvailability(doctor.id, formData.appointmentDate, null);
+      } else {
+        setError(apiMsg);
+      }
     } finally {
       setSubmitting(false);
     }
   };
+
+  const slots = availability?.slots || [];
+  const hasOpenSlot = slots.some((s) => s.available);
 
   return (
     <Modal
       open={Boolean(doctor)}
       onClose={() => !submitting && onClose()}
       subtitle="OPD Appointment Reservation"
-      title={confirmed ? 'Consultation Confirmed' : `Book with ${doctor?.name || ''}`}
-      maxWidth={confirmed ? 520 : 580}
+      title={confirmed ? 'OPD Pass Issued' : `Schedule with ${doctor?.name || ''}`}
+      maxWidth={confirmed ? 540 : 640}
     >
       {confirmed ? (
         <div>
@@ -135,15 +204,15 @@ export const BookingModal = ({ doctor, user, onClose, onBooked, onViewConsultati
             style={{
               backgroundColor: 'var(--success-light)',
               border: '1px solid var(--success)',
-              borderRadius: 12,
+              borderRadius: 'var(--radius-md)',
               padding: 18,
               textAlign: 'center',
               marginBottom: 16,
             }}
           >
-            <CheckCircle2 size={32} color="var(--success)" style={{ margin: '0 auto 8px', display: 'block' }} />
-            <h3 style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-main)', marginBottom: 4 }}>
-              Appointment Pass Issued
+            <CheckCircle2 size={28} color="var(--success)" style={{ margin: '0 auto 8px', display: 'block' }} />
+            <h3 style={{ fontSize: 17, fontWeight: 700, color: 'var(--text-main)', marginBottom: 4 }}>
+              Consultation Reserved
             </h3>
             <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 12 }}>
               {confirmed.confirmationMessage}
@@ -153,18 +222,18 @@ export const BookingModal = ({ doctor, user, onClose, onBooked, onViewConsultati
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 border: '1px dashed var(--success)',
-                borderRadius: 10,
-                padding: '10px 16px',
+                borderRadius: 'var(--radius-sm)',
+                padding: '10px 18px',
                 display: 'inline-flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 gap: 4,
               }}
             >
-              <span style={{ fontSize: 10.5, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Booking Reference
+              <span style={{ fontSize: 10.5, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                OPD Reference Number
               </span>
-              <code style={{ fontSize: 18, fontWeight: 800, color: 'var(--success)', letterSpacing: 0.6 }}>
+              <code style={{ fontSize: 18, fontWeight: 700, color: 'var(--success)', letterSpacing: 0.6 }}>
                 {confirmed.bookingReference}
               </code>
               <button
@@ -190,9 +259,9 @@ export const BookingModal = ({ doctor, user, onClose, onBooked, onViewConsultati
 
           <div
             style={{
-              backgroundColor: 'var(--bg-muted)',
+              backgroundColor: 'var(--bg-band)',
               border: '1px solid var(--border)',
-              borderRadius: 12,
+              borderRadius: 'var(--radius-md)',
               padding: 14,
               fontSize: 13,
               display: 'flex',
@@ -202,24 +271,32 @@ export const BookingModal = ({ doctor, user, onClose, onBooked, onViewConsultati
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-              <span style={{ color: 'var(--text-muted)' }}>Doctor:</span>
+              <span style={{ color: 'var(--text-muted)' }}>Specialist:</span>
               <strong style={{ color: 'var(--text-main)' }}>{confirmed.doctorName}</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-              <span style={{ color: 'var(--text-muted)' }}>Medical Center:</span>
-              <span style={{ color: 'var(--text-main)' }}>{confirmed.hospital} ({confirmed.city})</span>
+              <span style={{ color: 'var(--text-muted)' }}>Hospital / Clinic:</span>
+              <span style={{ color: 'var(--text-main)' }}>
+                {confirmed.hospital} ({confirmed.city})
+              </span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
               <span style={{ color: 'var(--text-muted)' }}>Date & Slot:</span>
-              <strong style={{ color: 'var(--text-main)' }}>{confirmed.appointmentDate} at {confirmed.timeSlot}</strong>
+              <strong className="mono-code" style={{ color: 'var(--text-main)' }}>
+                {confirmed.appointmentDate} · {confirmed.timeSlot}
+              </strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
               <span style={{ color: 'var(--text-muted)' }}>Patient:</span>
-              <span style={{ color: 'var(--text-main)', fontWeight: 600 }}>{confirmed.patientName} ({confirmed.patientPhone})</span>
+              <span style={{ color: 'var(--text-main)', fontWeight: 600 }}>
+                {confirmed.patientName} ({confirmed.patientPhone})
+              </span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-              <span style={{ color: 'var(--text-muted)' }}>OPD Fee:</span>
-              <strong style={{ color: 'var(--success)' }}>₹{confirmed.consultationFee} (Pay at Desk)</strong>
+              <span style={{ color: 'var(--text-muted)' }}>OPD Desk Fee:</span>
+              <strong className="mono-code" style={{ color: 'var(--success)' }}>
+                ₹{confirmed.consultationFee} (Pay at Desk)
+              </strong>
             </div>
           </div>
 
@@ -251,7 +328,7 @@ export const BookingModal = ({ doctor, user, onClose, onBooked, onViewConsultati
               className="btn btn-secondary btn-sm"
               style={{ flex: 1, minWidth: 130 }}
             >
-              <span>Consultations</span>
+              <span>View Consultations</span>
               <ArrowRight size={14} />
             </button>
           </div>
@@ -261,19 +338,32 @@ export const BookingModal = ({ doctor, user, onClose, onBooked, onViewConsultati
           {doctor && (
             <div
               style={{
-                backgroundColor: 'var(--bg-muted)',
+                backgroundColor: 'var(--bg-band)',
                 border: '1px solid var(--border)',
-                borderRadius: 10,
-                padding: 12,
+                borderRadius: 'var(--radius-md)',
+                padding: '12px 14px',
                 marginBottom: 16,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 12,
+                flexWrap: 'wrap',
               }}
             >
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-main)' }}>{doctor.name}</div>
-              <div style={{ fontSize: 12.5, color: 'var(--accent-blue)', fontWeight: 600, marginTop: 2 }}>
-                {doctor.specialty} • {doctor.hospital}
+              <div>
+                <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-main)' }}>{doctor.name}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--accent-blue)', fontWeight: 600, marginTop: 2 }}>
+                  {doctor.specialty} · {doctor.hospital}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                  OPD Schedule: {doctor.availableDays || 'Mon – Sat'} · {doctor.availableTimeSlots || 'Regular OPD Hours'}
+                </div>
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                Fee: ₹{doctor.consultationFee || 600} • {doctor.availableTimeSlots || 'Regular OPD Hours'}
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: 11, color: 'var(--text-dim)', textTransform: 'uppercase' }}>Fee</div>
+                <div className="mono-code" style={{ fontSize: 16, fontWeight: 700, color: 'var(--primary)' }}>
+                  ₹{doctor.consultationFee || 600}
+                </div>
               </div>
             </div>
           )}
@@ -284,8 +374,8 @@ export const BookingModal = ({ doctor, user, onClose, onBooked, onViewConsultati
               style={{
                 backgroundColor: 'var(--danger-light)',
                 border: '1px solid var(--danger)',
-                borderRadius: 8,
-                padding: '9px 12px',
+                borderRadius: 'var(--radius-sm)',
+                padding: '10px 12px',
                 color: 'var(--danger)',
                 fontSize: 12.5,
                 marginBottom: 14,
@@ -323,35 +413,115 @@ export const BookingModal = ({ doctor, user, onClose, onBooked, onViewConsultati
             </div>
           </div>
 
-          <div className="modal-form-grid-2">
-            <div>
-              <label htmlFor="book-date" style={{ display: 'block', fontSize: 12, color: 'var(--text-main)', marginBottom: 4, fontWeight: 700 }}>
-                Appointment Date *
-              </label>
-              <input
-                id="book-date"
-                type="date"
-                min={todayStr}
-                required
-                value={formData.appointmentDate}
-                onChange={(e) => setFormData((p) => ({ ...p, appointmentDate: e.target.value }))}
-              />
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
+              <div style={{ flex: '1 1 200px' }}>
+                <label htmlFor="book-date" style={{ display: 'block', fontSize: 12, color: 'var(--text-main)', marginBottom: 4, fontWeight: 700 }}>
+                  Appointment Date (IST) *
+                </label>
+                <input
+                  id="book-date"
+                  type="date"
+                  min={todayIST}
+                  required
+                  value={formData.appointmentDate}
+                  onChange={(e) => handleDateChange(e.target.value)}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => loadAvailability(doctor?.id, formData.appointmentDate, formData.timeSlot)}
+                disabled={loadingSlots}
+                className="btn btn-secondary btn-sm"
+              >
+                <RefreshCw size={13} className={loadingSlots ? 'spin' : ''} />
+                <span>{loadingSlots ? 'Checking...' : 'Refresh Slots'}</span>
+              </button>
             </div>
 
-            <div>
-              <label htmlFor="book-slot" style={{ display: 'block', fontSize: 12, color: 'var(--text-main)', marginBottom: 4, fontWeight: 700 }}>
-                Time Slot *
-              </label>
-              <select
-                id="book-slot"
-                value={formData.timeSlot}
-                onChange={(e) => setFormData((p) => ({ ...p, timeSlot: e.target.value }))}
-              >
-                {TIME_SLOTS.map((slot) => (
-                  <option key={slot} value={slot}>{slot}</option>
-                ))}
-              </select>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <span style={{ fontSize: 12, color: 'var(--text-main)', fontWeight: 700 }}>
+                Select Available Slot *
+              </span>
+              {formData.timeSlot && (
+                <span className="mono-code" style={{ fontSize: 12, color: 'var(--primary)', fontWeight: 700 }}>
+                  Selected: {formData.timeSlot}
+                </span>
+              )}
             </div>
+
+            {slotsError && (
+              <div className="error-banner" style={{ marginBottom: 10 }}>
+                <span style={{ fontSize: 12.5 }}>{slotsError}</span>
+                <button
+                  type="button"
+                  onClick={() => loadAvailability(doctor?.id, formData.appointmentDate, formData.timeSlot)}
+                  className="btn btn-secondary btn-sm"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {loadingSlots ? (
+              <div className="slot-grid">
+                {Array.from({ length: 8 }).map((_, idx) => (
+                  <div key={idx} className="skeleton-shimmer" style={{ height: 35, borderRadius: 'var(--radius-sm)' }} />
+                ))}
+              </div>
+            ) : availability && !availability.doctorAvailableOnDate ? (
+              <div
+                style={{
+                  backgroundColor: 'var(--warning-light)',
+                  border: '1px solid var(--warning)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '10px 12px',
+                  fontSize: 12.5,
+                  color: 'var(--warning)',
+                }}
+              >
+                Doctor does not hold OPD hours on this day ({availability.availableDays}). Choose another date above.
+              </div>
+            ) : slots.length > 0 ? (
+              <>
+                <div className="slot-grid" role="radiogroup" aria-label="Available OPD time slots">
+                  {slots.map((slot) => {
+                    const isSelected = formData.timeSlot === slot.time && slot.available;
+                    return (
+                      <button
+                        key={slot.time}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        disabled={!slot.available}
+                        className={`slot-btn ${isSelected ? 'selected' : ''}`}
+                        title={
+                          slot.available
+                            ? `Select ${slot.time}`
+                            : slot.reason === 'BOOKED'
+                            ? 'Already booked'
+                            : slot.reason === 'PAST_TIME'
+                            ? 'Past time for today'
+                            : 'Unavailable'
+                        }
+                        onClick={() => setFormData((p) => ({ ...p, timeSlot: slot.time }))}
+                      >
+                        {slot.time}
+                      </button>
+                    );
+                  })}
+                </div>
+                {!hasOpenSlot && (
+                  <p style={{ fontSize: 12.5, color: 'var(--warning)', marginTop: 8 }}>
+                    All OPD slots for {formData.appointmentDate} are booked or elapsed. Please pick another date.
+                  </p>
+                )}
+              </>
+            ) : (
+              <p style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                No scheduled slots returned for this date.
+              </p>
+            )}
           </div>
 
           <div className="modal-form-grid-2">
@@ -446,9 +616,13 @@ export const BookingModal = ({ doctor, user, onClose, onBooked, onViewConsultati
             <button type="button" onClick={onClose} className="btn btn-secondary btn-sm">
               Cancel
             </button>
-            <button type="submit" disabled={submitting} className="btn btn-primary btn-sm">
+            <button
+              type="submit"
+              disabled={submitting || loadingSlots || !formData.timeSlot}
+              className="btn btn-primary btn-sm"
+            >
               <CheckCircle2 size={14} />
-              <span>{submitting ? 'Reserving Slot...' : 'Confirm Booking'}</span>
+              <span>{submitting ? 'Reserving Slot...' : 'Confirm OPD Reservation'}</span>
             </button>
           </div>
         </form>

@@ -107,8 +107,14 @@ const AppContent = () => {
     <div className="app-container">
       <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
       <main className="main-content">
-        <Suspense fallback={<ListSkeleton rows={4} />}>
-          {renderMain()}
+        <Suspense
+          fallback={
+            <div className="page-shell">
+              <ListSkeleton rows={4} />
+            </div>
+          }
+        >
+          {activeTab === 'directory' ? renderMain() : <div className="page-shell">{renderMain()}</div>}
         </Suspense>
       </main>
       <Footer setActiveTab={setActiveTab} />

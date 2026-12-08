@@ -9,15 +9,19 @@
 
 .main-content {
   flex: 1;
+  width: 100%;
+}
+
+.page-shell {
   max-width: 1280px;
   width: 100%;
   margin: 0 auto;
-  padding: 24px 16px;
+  padding: 24px 20px 48px;
 }
 
-@media (min-width: 768px) {
-  .main-content {
-    padding: 28px 24px;
+@media (max-width: 640px) {
+  .page-shell {
+    padding: 16px 14px 36px;
   }
 }
 
