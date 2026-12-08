@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   LogIn,
   UserPlus,
@@ -10,8 +10,12 @@ import {
   MailCheck,
   ChevronDown,
   ChevronUp,
+  User,
+  Stethoscope,
+  Building2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { fetchDoctorBootstrap } from '../api';
 
 export const Login = ({ onSuccess }) => {
   const { login, register, resendVerification, loading } = useAuth();
@@ -19,18 +23,54 @@ export const Login = ({ onSuccess }) => {
   const [verificationPending, setVerificationPending] = useState(false);
   const [pendingEmail, setPendingEmail] = useState('');
   const [resendMsg, setResendMsg] = useState('');
-  const [showDemoAccounts, setShowDemoAccounts] = useState(false);
+  const [showDemoAccounts, setShowDemoAccounts] = useState(true);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
+  // Registration state supporting Patient, Doctor (individual/hospital), and Hospital
+  const [regRole, setRegRole] = useState('ROLE_PATIENT');
   const [regFullName, setRegFullName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regPhone, setRegPhone] = useState('');
+  const [regCity, setRegCity] = useState('Muzaffarpur');
+  const [regAddress, setRegAddress] = useState('');
+  const [regLicense, setRegLicense] = useState('');
+
+  // Doctor & Hospital fields
+  const [practiceMode, setPracticeMode] = useState('hospital'); // 'hospital' | 'individual'
+  const [regHospital, setRegHospital] = useState('');
+  const [customHospital, setCustomHospital] = useState('');
+  const [regSpecialty, setRegSpecialty] = useState('General Medicine');
+  const [regQualifications, setRegQualifications] = useState('MBBS, MD');
+  const [regDesignation, setRegDesignation] = useState('Consultant Specialist');
+  const [regExperience, setRegExperience] = useState('6');
+  const [regFee, setRegFee] = useState('600');
+  const [regDays, setRegDays] = useState('Mon - Sat');
+  const [regSlots, setRegSlots] = useState('10:00 AM - 02:00 PM');
+
+  const [availableHospitals, setAvailableHospitals] = useState([]);
+  const [availableCities, setAvailableCities] = useState(['Muzaffarpur', 'Patna', 'Delhi']);
 
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  useEffect(() => {
+    if (activeTab === 'register' && availableHospitals.length === 0) {
+      fetchDoctorBootstrap()
+        .then((data) => {
+          if (data?.hospitals?.length) {
+            setAvailableHospitals(data.hospitals);
+            setRegHospital((prev) => prev || data.hospitals[0]);
+          }
+          if (data?.cities?.length) {
+            setAvailableCities(data.cities);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [activeTab, availableHospitals.length]);
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
@@ -71,11 +111,42 @@ export const Login = ({ onSuccess }) => {
       return;
     }
 
+    let resolvedHospital = null;
+    if (regRole === 'ROLE_HOSPITAL') {
+      resolvedHospital = customHospital.trim() || regHospital.trim();
+      if (!resolvedHospital) {
+        setError('Please enter your hospital or clinic facility name.');
+        return;
+      }
+    } else if (regRole === 'ROLE_DOCTOR') {
+      if (practiceMode === 'hospital') {
+        resolvedHospital = regHospital === '__CUSTOM__' ? customHospital.trim() : regHospital.trim();
+        if (!resolvedHospital) {
+          setError('Please choose a connected hospital or enter your clinic name.');
+          return;
+        }
+      } else {
+        resolvedHospital = customHospital.trim() || `Independent Clinic (${regCity || 'OPD'})`;
+      }
+    }
+
     const res = await register({
       fullName: regFullName.trim(),
       email: regEmail.trim(),
       password: regPassword,
       phone: regPhone.trim(),
+      role: regRole,
+      hospital: resolvedHospital,
+      city: regCity.trim(),
+      address: regAddress.trim(),
+      medicalLicense: regLicense.trim(),
+      specialty: regRole === 'ROLE_DOCTOR' ? regSpecialty.trim() : null,
+      qualifications: regRole === 'ROLE_DOCTOR' ? regQualifications.trim() : null,
+      designation: regRole === 'ROLE_DOCTOR' ? regDesignation.trim() : null,
+      experienceYears: regRole === 'ROLE_DOCTOR' ? regExperience : null,
+      consultationFee: regRole === 'ROLE_DOCTOR' ? regFee : null,
+      availableDays: regRole === 'ROLE_DOCTOR' ? regDays.trim() : null,
+      availableTimeSlots: regRole === 'ROLE_DOCTOR' ? regSlots.trim() : null,
     });
 
     if (res.success) {
@@ -86,10 +157,16 @@ export const Login = ({ onSuccess }) => {
         setActiveTab('login');
         setVerificationPending(true);
       } else {
-        setEmail(regEmail.trim());
-        setPassword('');
-        setActiveTab('login');
-        setSuccessMsg(res.message || 'Account created. Please sign in.');
+        // Immediately sign in newly registered Patient, Doctor, or Hospital
+        const loginRes = await login(regEmail.trim(), regPassword);
+        if (loginRes.success) {
+          onSuccess?.();
+        } else {
+          setEmail(regEmail.trim());
+          setPassword('');
+          setActiveTab('login');
+          setSuccessMsg(res.message || 'Account created. Please sign in.');
+        }
       }
     } else {
       setError(res.error || 'Registration failed. This email may already be in use.');
@@ -116,7 +193,7 @@ export const Login = ({ onSuccess }) => {
   };
 
   return (
-    <div style={{ maxWidth: 460, margin: '24px auto 48px', width: '100%', display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <div style={{ maxWidth: 540, margin: '20px auto 48px', width: '100%', display: 'flex', flexDirection: 'column', gap: 18 }}>
       {verificationPending ? (
         <div className="surface-card" style={{ padding: 32, textAlign: 'center' }}>
           <div
@@ -173,9 +250,9 @@ export const Login = ({ onSuccess }) => {
             <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--accent-blue)', marginBottom: 4 }}>
               MedPlus Clinical Portal
             </div>
-            <h1 className="display-heading" style={{ fontSize: 26, margin: 0 }}>Sign in or register</h1>
+            <h1 className="display-heading" style={{ fontSize: 26, margin: 0 }}>Sign in or create an account</h1>
             <p style={{ fontSize: 13.5, color: 'var(--text-muted)', marginTop: 4, marginBottom: 0 }}>
-              Access patient OPD passes, attending physician schedules, or hospital administration.
+              Patients, individual or hospital-connected Doctors, Hospital Operations, and System Administrators.
             </p>
           </div>
 
@@ -228,7 +305,7 @@ export const Login = ({ onSuccess }) => {
                   color: activeTab === 'register' ? 'var(--text-main)' : 'var(--text-muted)',
                 }}
               >
-                Create Patient Account
+                Register Account
               </button>
             </div>
 
@@ -320,67 +397,357 @@ export const Login = ({ onSuccess }) => {
             ) : (
               <form onSubmit={handleRegisterSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div>
-                  <label htmlFor="reg-name" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-                    Full Name *
-                  </label>
-                  <input
-                    id="reg-name"
-                    type="text"
-                    placeholder="e.g. Rameshwar Sharma"
-                    value={regFullName}
-                    onChange={(e) => setRegFullName(e.target.value)}
-                    required
-                  />
+                  <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: 6 }}>
+                    Select Account Type
+                  </span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                    {[
+                      { id: 'ROLE_PATIENT', label: 'Patient', icon: User },
+                      { id: 'ROLE_DOCTOR', label: 'Doctor', icon: Stethoscope },
+                      { id: 'ROLE_HOSPITAL', label: 'Hospital', icon: Building2 },
+                    ].map((opt) => {
+                      const Icon = opt.icon;
+                      const active = regRole === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setRegRole(opt.id)}
+                          className={`btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`}
+                        >
+                          <Icon size={14} />
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
-                <div>
-                  <label htmlFor="reg-email" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-                    Email Address *
-                  </label>
-                  <input
-                    id="reg-email"
-                    type="email"
-                    placeholder="name@example.com"
-                    value={regEmail}
-                    onChange={(e) => setRegEmail(e.target.value)}
-                    required
-                  />
+                <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+                  <div>
+                    <label htmlFor="reg-name" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                      {regRole === 'ROLE_HOSPITAL' ? 'Coordinator Name *' : regRole === 'ROLE_DOCTOR' ? 'Doctor Name *' : 'Full Name *'}
+                    </label>
+                    <input
+                      id="reg-name"
+                      type="text"
+                      placeholder={regRole === 'ROLE_DOCTOR' ? 'Dr. Priya Nair' : 'Full name'}
+                      value={regFullName}
+                      onChange={(e) => setRegFullName(e.target.value)}
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="reg-phone" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                      Mobile Number
+                    </label>
+                    <input
+                      id="reg-phone"
+                      type="tel"
+                      placeholder="+91 72569 96846"
+                      value={regPhone}
+                      onChange={(e) => setRegPhone(e.target.value)}
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label htmlFor="reg-phone" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-                    Mobile Number
-                  </label>
-                  <input
-                    id="reg-phone"
-                    type="tel"
-                    placeholder="+91 98765 43210"
-                    value={regPhone}
-                    onChange={(e) => setRegPhone(e.target.value)}
-                  />
+                <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+                  <div>
+                    <label htmlFor="reg-email" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                      Email Address *
+                    </label>
+                    <input
+                      id="reg-email"
+                      type="email"
+                      placeholder="name@example.com"
+                      value={regEmail}
+                      onChange={(e) => setRegEmail(e.target.value)}
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="reg-password" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                      Password *
+                    </label>
+                    <input
+                      id="reg-password"
+                      type="password"
+                      placeholder="Min 6 characters"
+                      value={regPassword}
+                      onChange={(e) => setRegPassword(e.target.value)}
+                      required
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label htmlFor="reg-password" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-                    Password *
-                  </label>
-                  <input
-                    id="reg-password"
-                    type="password"
-                    placeholder="Minimum 6 characters"
-                    value={regPassword}
-                    onChange={(e) => setRegPassword(e.target.value)}
-                    required
-                  />
-                </div>
+                {regRole === 'ROLE_DOCTOR' && (
+                  <div style={{ padding: 14, borderRadius: 'var(--radius-md)', backgroundColor: 'var(--bg-band)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--accent-blue)' }}>
+                      Physician Practice &amp; Directory Profile
+                    </div>
+
+                    <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+                      <button
+                        type="button"
+                        onClick={() => setPracticeMode('hospital')}
+                        className={`btn btn-sm ${practiceMode === 'hospital' ? 'btn-primary' : 'btn-secondary'}`}
+                      >
+                        Connected to Hospital
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPracticeMode('individual')}
+                        className={`btn btn-sm ${practiceMode === 'individual' ? 'btn-primary' : 'btn-secondary'}`}
+                      >
+                        Individual / Independent Clinic
+                      </button>
+                    </div>
+
+                    {practiceMode === 'hospital' ? (
+                      <div>
+                        <label htmlFor="reg-hosp-select" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                          Select Connected Hospital *
+                        </label>
+                        <select
+                          id="reg-hosp-select"
+                          value={regHospital}
+                          onChange={(e) => setRegHospital(e.target.value)}
+                        >
+                          {availableHospitals.map((h) => (
+                            <option key={h} value={h}>{h}</option>
+                          ))}
+                          <option value="__CUSTOM__">Other Hospital / Enter Name...</option>
+                        </select>
+                        {regHospital === '__CUSTOM__' && (
+                          <input
+                            type="text"
+                            placeholder="Enter hospital name"
+                            value={customHospital}
+                            onChange={(e) => setCustomHospital(e.target.value)}
+                            style={{ marginTop: 8 }}
+                            required
+                          />
+                        )}
+                      </div>
+                    ) : (
+                      <div>
+                        <label htmlFor="reg-ind-clinic" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                          Individual Clinic Name
+                        </label>
+                        <input
+                          id="reg-ind-clinic"
+                          type="text"
+                          placeholder="e.g. Nair Heart & Medical Clinic"
+                          value={customHospital}
+                          onChange={(e) => setCustomHospital(e.target.value)}
+                        />
+                      </div>
+                    )}
+
+                    <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+                      <div>
+                        <label htmlFor="reg-spec" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                          Specialty *
+                        </label>
+                        <input
+                          id="reg-spec"
+                          type="text"
+                          value={regSpecialty}
+                          onChange={(e) => setRegSpecialty(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="reg-qual" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                          Qualifications
+                        </label>
+                        <input
+                          id="reg-qual"
+                          type="text"
+                          value={regQualifications}
+                          onChange={(e) => setRegQualifications(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="modal-form-grid-3" style={{ marginBottom: 0 }}>
+                      <div>
+                        <label htmlFor="reg-doc-city" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                          City *
+                        </label>
+                        <select id="reg-doc-city" value={regCity} onChange={(e) => setRegCity(e.target.value)}>
+                          {availableCities.map((c) => (
+                            <option key={c} value={c}>{c}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="reg-doc-exp" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                          Exp (Years)
+                        </label>
+                        <input
+                          id="reg-doc-exp"
+                          type="number"
+                          min="0"
+                          value={regExperience}
+                          onChange={(e) => setRegExperience(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="reg-doc-fee" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                          OPD Fee (₹)
+                        </label>
+                        <input
+                          id="reg-doc-fee"
+                          type="number"
+                          min="0"
+                          value={regFee}
+                          onChange={(e) => setRegFee(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+                      <div>
+                        <label htmlFor="reg-doc-days" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                          OPD Days
+                        </label>
+                        <input
+                          id="reg-doc-days"
+                          type="text"
+                          value={regDays}
+                          onChange={(e) => setRegDays(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="reg-doc-slots" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                          OPD Hours
+                        </label>
+                        <input
+                          id="reg-doc-slots"
+                          type="text"
+                          value={regSlots}
+                          onChange={(e) => setRegSlots(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+                      <div>
+                        <label htmlFor="reg-doc-lic" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                          Medical License / Reg No.
+                        </label>
+                        <input
+                          id="reg-doc-lic"
+                          type="text"
+                          placeholder="NMC / State Reg"
+                          value={regLicense}
+                          onChange={(e) => setRegLicense(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="reg-doc-desg" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                          Designation
+                        </label>
+                        <input
+                          id="reg-doc-desg"
+                          type="text"
+                          value={regDesignation}
+                          onChange={(e) => setRegDesignation(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="reg-doc-addr" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                        Clinic / OPD Address
+                      </label>
+                      <input
+                        id="reg-doc-addr"
+                        type="text"
+                        placeholder="Street, block, or hospital wing"
+                        value={regAddress}
+                        onChange={(e) => setRegAddress(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {regRole === 'ROLE_HOSPITAL' && (
+                  <div style={{ padding: 14, borderRadius: 'var(--radius-md)', backgroundColor: 'var(--bg-band)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--accent-blue)' }}>
+                      Hospital / Clinic Registration Details
+                    </div>
+
+                    <div>
+                      <label htmlFor="reg-hosp-name" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                        Hospital / Facility Name *
+                      </label>
+                      <input
+                        id="reg-hosp-name"
+                        type="text"
+                        placeholder="e.g. Lifeline Multispeciality Hospital"
+                        value={customHospital}
+                        onChange={(e) => setCustomHospital(e.target.value)}
+                        required
+                      />
+                    </div>
+
+                    <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+                      <div>
+                        <label htmlFor="reg-hosp-city" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                          City *
+                        </label>
+                        <input
+                          id="reg-hosp-city"
+                          type="text"
+                          value={regCity}
+                          onChange={(e) => setRegCity(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="reg-hosp-lic" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                          Facility Registration No.
+                        </label>
+                        <input
+                          id="reg-hosp-lic"
+                          type="text"
+                          placeholder="HOSP-REG-..."
+                          value={regLicense}
+                          onChange={(e) => setRegLicense(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="reg-hosp-addr" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                        Facility Address
+                      </label>
+                      <input
+                        id="reg-hosp-addr"
+                        type="text"
+                        placeholder="Full street address"
+                        value={regAddress}
+                        onChange={(e) => setRegAddress(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                )}
 
                 <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: 0 }}>
-                  New accounts are created as Patient accounts. Clinical staff accounts are provisioned by facility administrators.
+                  {regRole === 'ROLE_DOCTOR'
+                    ? 'Doctors automatically receive an active OPD directory profile linked to their portal.'
+                    : regRole === 'ROLE_HOSPITAL'
+                    ? 'Hospitals can onboard connected specialist doctors directly from Hospital Operations.'
+                    : 'Administrator accounts are provisioned inside Admin Console for platform security.'}
                 </p>
 
                 <button type="submit" disabled={loading} className="btn btn-primary">
                   <UserPlus size={16} />
-                  <span>{loading ? 'Creating account...' : 'Create Account'}</span>
+                  <span>{loading ? 'Creating account...' : 'Create Account & Continue'}</span>
                 </button>
               </form>
             )}
@@ -403,30 +770,35 @@ export const Login = ({ onSuccess }) => {
                 fontWeight: 700,
               }}
             >
-              <span>Demo Role Accounts (Preview)</span>
+              <span>One-Click Demo Logins (Patient · Doctor · Hospital · Admin)</span>
               {showDemoAccounts ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
             </button>
 
             {showDemoAccounts && (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12 }}>
-                {[
-                  { email: 'patient@medplus.com', label: 'Patient' },
-                  { email: 'doctor@medplus.com', label: 'Doctor' },
-                  { email: 'hospital@medplus.com', label: 'Hospital' },
-                  { email: 'admin@medplus.com', label: 'Admin' },
-                ].map((acc) => (
-                  <button
-                    key={acc.email}
-                    type="button"
-                    disabled={loading}
-                    onClick={() => handleDemoLogin(acc.email, acc.label)}
-                    className="btn btn-secondary btn-sm"
-                    style={{ justifyContent: 'flex-start', flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}
-                  >
-                    <span style={{ fontWeight: 700 }}>{acc.label}</span>
-                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{acc.email}</span>
-                  </button>
-                ))}
+              <div style={{ marginTop: 12 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  {[
+                    { email: 'patient@medplus.com', label: 'Patient' },
+                    { email: 'doctor@medplus.com', label: 'Doctor' },
+                    { email: 'hospital@medplus.com', label: 'Hospital' },
+                    { email: 'admin@medplus.com', label: 'Admin' },
+                  ].map((acc) => (
+                    <button
+                      key={acc.email}
+                      type="button"
+                      disabled={loading}
+                      onClick={() => handleDemoLogin(acc.email, acc.label)}
+                      className="btn btn-secondary btn-sm"
+                      style={{ justifyContent: 'flex-start', flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}
+                    >
+                      <span style={{ fontWeight: 700 }}>{acc.label} Portal</span>
+                      <span className="mono-code" style={{ fontSize: 11, color: 'var(--text-muted)' }}>{acc.email}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="mono-code" style={{ fontSize: 11, color: 'var(--text-dim)', margin: '8px 0 0' }}>
+                  Password for all 4 demo accounts: password123
+                </p>
               </div>
             )}
           </div>

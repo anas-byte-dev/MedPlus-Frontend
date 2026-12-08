@@ -3,7 +3,7 @@ import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 
 const API = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || 'https://medplus-backend-brkh.onrender.com',
-  timeout: 25000,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },

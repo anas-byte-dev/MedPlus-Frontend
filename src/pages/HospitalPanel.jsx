@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Bed,
   Download,
+  UserCog,
 } from 'lucide-react';
 import API, { invalidateDoctorBootstrapCache } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -17,6 +18,7 @@ import { StatusBadge } from '../components/ui/StatusBadge';
 import { ListSkeleton } from '../components/ui/Skeleton';
 import { EmptyState, ErrorBanner } from '../components/ui/StateDisplay';
 import { Modal } from '../components/ui/Modal';
+import { ProfileSettingsModal } from '../components/ui/ProfileSettingsModal';
 import { downloadAppointmentPdf } from '../utils/downloadPdf';
 
 export const HospitalPanel = () => {
@@ -31,6 +33,7 @@ export const HospitalPanel = () => {
   const [error, setError] = useState(null);
 
   const [showAddDoctorModal, setShowAddDoctorModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
   const [addingDoctor, setAddingDoctor] = useState(false);
   const [addError, setAddError] = useState(null);
   const [doctorForm, setDoctorForm] = useState({
@@ -45,6 +48,8 @@ export const HospitalPanel = () => {
     consultationFee: 700,
     availableDays: 'Mon - Sat',
     availableTimeSlots: '10:00 AM - 02:00 PM',
+    loginEmail: '',
+    loginPassword: '',
   });
 
   const [doctorSearch, setDoctorSearch] = useState('');
@@ -80,11 +85,36 @@ export const HospitalPanel = () => {
     setAddingDoctor(true);
     setAddError(null);
     try {
-      const res = await API.post('/api/doctors', {
-        ...doctorForm,
-        hospital: user?.hospital || doctorForm.hospital || 'Hospital Medical Center',
-      });
-      setDoctors((prev) => [res.data, ...prev]);
+      const hasPortalCredentials = Boolean(doctorForm.loginEmail?.trim() && doctorForm.loginPassword);
+      let createdDoc;
+      if (hasPortalCredentials) {
+        const res = await API.post('/api/auth/hospital/doctors', {
+          fullName: doctorForm.name.trim(),
+          email: doctorForm.loginEmail.trim(),
+          password: doctorForm.loginPassword,
+          role: 'ROLE_DOCTOR',
+          hospital: user?.hospital || doctorForm.hospital || 'Hospital Medical Center',
+          city: doctorForm.city,
+          address: doctorForm.address,
+          specialty: doctorForm.specialty,
+          designation: doctorForm.designation,
+          qualifications: doctorForm.qualifications,
+          experienceYears: doctorForm.experienceYears,
+          consultationFee: doctorForm.consultationFee,
+          availableDays: doctorForm.availableDays,
+          availableTimeSlots: doctorForm.availableTimeSlots,
+        });
+        createdDoc = res.data?.doctor;
+      } else {
+        const res = await API.post('/api/doctors', {
+          ...doctorForm,
+          hospital: user?.hospital || doctorForm.hospital || 'Hospital Medical Center',
+        });
+        createdDoc = res.data;
+      }
+      if (createdDoc) {
+        setDoctors((prev) => [createdDoc, ...prev]);
+      }
       invalidateDoctorBootstrapCache();
       setShowAddDoctorModal(false);
       setDoctorForm({
@@ -99,6 +129,8 @@ export const HospitalPanel = () => {
         consultationFee: 700,
         availableDays: 'Mon - Sat',
         availableTimeSlots: '10:00 AM - 02:00 PM',
+        loginEmail: '',
+        loginPassword: '',
       });
     } catch (err) {
       setAddError(err.response?.data?.message || 'Failed to register specialist doctor.');
@@ -186,6 +218,14 @@ export const HospitalPanel = () => {
           >
             <Bed size={14} />
             <span>Departments & Beds ({departments.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowProfileModal(true)}
+            className="btn btn-secondary btn-sm"
+          >
+            <UserCog size={14} />
+            <span>Edit Facility</span>
           </button>
           <button
             type="button"
@@ -507,6 +547,38 @@ export const HospitalPanel = () => {
             />
           </div>
 
+          <div style={{ padding: 12, borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--bg-band)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent-blue)' }}>
+              Optional: Create Connected Doctor Portal Login
+            </div>
+            <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+              <div>
+                <label htmlFor="doc-login-email" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                  Doctor Login Email
+                </label>
+                <input
+                  id="doc-login-email"
+                  type="email"
+                  placeholder="doctor@hospital.com"
+                  value={doctorForm.loginEmail}
+                  onChange={(e) => setDoctorForm({ ...doctorForm, loginEmail: e.target.value })}
+                />
+              </div>
+              <div>
+                <label htmlFor="doc-login-pass" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                  Temporary Password
+                </label>
+                <input
+                  id="doc-login-pass"
+                  type="password"
+                  placeholder="Min 6 characters"
+                  value={doctorForm.loginPassword}
+                  onChange={(e) => setDoctorForm({ ...doctorForm, loginPassword: e.target.value })}
+                />
+              </div>
+            </div>
+          </div>
+
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
             <button type="button" onClick={() => setShowAddDoctorModal(false)} className="btn btn-secondary btn-sm">
               Cancel
@@ -517,6 +589,8 @@ export const HospitalPanel = () => {
           </div>
         </form>
       </Modal>
+
+      <ProfileSettingsModal open={showProfileModal} onClose={() => setShowProfileModal(false)} />
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import API from '../api';
+import API, { invalidateDoctorBootstrapCache } from '../api';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 
 const AuthContext = createContext(null);
@@ -124,21 +124,55 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
-  const register = async ({ fullName, email, password, phone }) => {
+  const register = async (registrationPayload) => {
     setLoading(true);
+    const {
+      fullName,
+      email,
+      password,
+      phone,
+      role = 'ROLE_PATIENT',
+      hospital,
+      city,
+      address,
+      specialty,
+      qualifications,
+      designation,
+      experienceYears,
+      consultationFee,
+      availableDays,
+      availableTimeSlots,
+      medicalLicense,
+    } = registrationPayload;
     const cleanEmail = email.trim().toLowerCase();
     try {
       if (!isSupabaseConfigured || !supabase) {
-        await API.post('/api/auth/register', {
+        const res = await API.post('/api/auth/register', {
           fullName: fullName.trim(),
           email: cleanEmail,
           password,
           phone: phone?.trim() || '',
+          role,
+          hospital: hospital?.trim() || null,
+          city: city?.trim() || null,
+          address: address?.trim() || null,
+          specialty: specialty?.trim() || null,
+          qualifications: qualifications?.trim() || null,
+          designation: designation?.trim() || null,
+          experienceYears: experienceYears ? Number(experienceYears) : null,
+          consultationFee: consultationFee ? Number(consultationFee) : null,
+          availableDays: availableDays?.trim() || null,
+          availableTimeSlots: availableTimeSlots?.trim() || null,
+          medicalLicense: medicalLicense?.trim() || null,
         });
+        if (role === 'ROLE_DOCTOR') {
+          invalidateDoctorBootstrapCache();
+        }
         return {
           success: true,
           needsEmailVerification: false,
-          message: 'Account created! You can now sign in.',
+          user: res.data,
+          message: 'Account created! Signing you in...',
         };
       }
 
@@ -210,6 +244,17 @@ export const AuthProvider = ({ children }) => {
             error: 'Please verify your email before logging in. Check your inbox for the verification link.',
           };
         }
+        // Fall back to Spring Boot backend auth if account lives in PostgreSQL backend
+        if (error.message?.toLowerCase().includes('invalid login credentials')) {
+          const res = await API.post('/api/auth/login', { email: cleanEmail, password });
+          const backendData = res.data;
+          const userObj = { ...backendData, emailVerified: true };
+          syncTokens(backendData.token, userObj);
+          setSession({ access_token: backendData.token });
+          setUser(userObj);
+          setProfileLoaded(true);
+          return { success: true, user: userObj };
+        }
         throw new Error(error.message);
       }
 
@@ -258,6 +303,18 @@ export const AuthProvider = ({ children }) => {
     return { success: true, message: 'Verification email resent. Please check your inbox.' };
   };
 
+  const updateUserLocal = (updatedUser) => {
+    if (!updatedUser) return;
+    setUser((prev) => {
+      const merged = { ...prev, ...updatedUser, emailVerified: true };
+      const activeToken = session?.access_token || localStorage.getItem('medpulse_token');
+      if (activeToken) {
+        syncTokens(activeToken, merged);
+      }
+      return merged;
+    });
+  };
+
   const isDoctor = user?.role === 'ROLE_DOCTOR';
   const isNurse = user?.role === 'ROLE_TRIAGE_NURSE';
   const isPatient = user?.role === 'ROLE_PATIENT';
@@ -279,6 +336,7 @@ export const AuthProvider = ({ children }) => {
         register,
         logout,
         resendVerification,
+        updateUserLocal,
         isDoctor,
         isNurse,
         isPatient,

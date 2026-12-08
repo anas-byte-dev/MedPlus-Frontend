@@ -47,11 +47,20 @@ export const Navbar = ({ activeTab, setActiveTab }) => {
         { id: 'ai-assistant', label: 'Health Guidance', icon: MessageSquareHeart },
       ]
     : isDoctor
-    ? [{ id: 'doctor', label: 'OPD Schedule', icon: Stethoscope }]
+    ? [
+        { id: 'doctor', label: 'OPD Schedule', icon: Stethoscope },
+        { id: 'directory', label: 'Directory', icon: Calendar },
+      ]
     : isHospital
-    ? [{ id: 'hospital', label: 'Hospital Operations', icon: Building2 }]
+    ? [
+        { id: 'hospital', label: 'Hospital Operations', icon: Building2 },
+        { id: 'directory', label: 'Directory', icon: Stethoscope },
+      ]
     : isAdmin
-    ? [{ id: 'admin', label: 'Admin Console', icon: Shield }]
+    ? [
+        { id: 'admin', label: 'Admin Console', icon: Shield },
+        { id: 'directory', label: 'Directory', icon: Stethoscope },
+      ]
     : [{ id: 'directory', label: 'Find Specialists', icon: Stethoscope }];
 
   return (

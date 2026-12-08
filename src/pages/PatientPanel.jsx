@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Stethoscope, Calendar, MessageSquareHeart } from 'lucide-react';
+import { Stethoscope, Calendar, MessageSquareHeart, UserCog } from 'lucide-react';
 import API from '../api';
 import { useAuth } from '../context/AuthContext';
 import { DoctorAppointments } from './DoctorAppointments';
 import { AiHealthAssistant } from './AiHealthAssistant';
 import { AppointmentList } from '../components/appointments/AppointmentList';
+import { ProfileSettingsModal } from '../components/ui/ProfileSettingsModal';
 
 export const PatientPanel = () => {
   const { user, isAuthenticated } = useAuth();
@@ -12,6 +13,7 @@ export const PatientPanel = () => {
   const [appointments, setAppointments] = useState([]);
   const [loadingAppointments, setLoadingAppointments] = useState(false);
   const [error, setError] = useState(null);
+  const [showProfileModal, setShowProfileModal] = useState(false);
 
   const fetchMyAppointments = async () => {
     if (!user) return;
@@ -96,6 +98,15 @@ export const PatientPanel = () => {
             <MessageSquareHeart size={14} />
             <span>Health Guidance</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setShowProfileModal(true)}
+            className="btn btn-secondary btn-sm"
+          >
+            <UserCog size={14} />
+            <span>Edit Details</span>
+          </button>
         </div>
       </div>
 
@@ -119,6 +130,8 @@ export const PatientPanel = () => {
       )}
 
       {activeTab === 'ai-assistant' && <AiHealthAssistant />}
+
+      <ProfileSettingsModal open={showProfileModal} onClose={() => setShowProfileModal(false)} />
     </div>
   );
 };

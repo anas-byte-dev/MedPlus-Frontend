@@ -13,11 +13,13 @@ import {
   Save,
   RefreshCw,
   Download,
+  UserPlus,
 } from 'lucide-react';
-import API from '../api';
+import API, { invalidateDoctorBootstrapCache } from '../api';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { ListSkeleton } from '../components/ui/Skeleton';
 import { EmptyState, ErrorBanner } from '../components/ui/StateDisplay';
+import { Modal } from '../components/ui/Modal';
 import { downloadAppointmentPdf } from '../utils/downloadPdf';
 
 const GEMINI_MODELS = [
@@ -49,6 +51,22 @@ export const AdminPanel = () => {
   const [savingKey, setSavingKey] = useState(false);
   const [testingKey, setTestingKey] = useState(false);
   const [keyFeedback, setKeyFeedback] = useState(null);
+
+  const [showAddUserModal, setShowAddUserModal] = useState(false);
+  const [creatingUser, setCreatingUser] = useState(false);
+  const [createUserError, setCreateUserError] = useState(null);
+  const [newUserForm, setNewUserForm] = useState({
+    fullName: '',
+    email: '',
+    password: '',
+    phone: '',
+    role: 'ROLE_DOCTOR',
+    hospital: '',
+    city: 'Muzaffarpur',
+    specialty: 'General Medicine',
+    medicalLicense: '',
+    consultationFee: 600,
+  });
 
   const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'https://medplus-backend-brkh.onrender.com';
 
@@ -549,6 +567,17 @@ export const AdminPanel = () => {
                   <button type="button" onClick={fetchAdminData} className="btn btn-secondary btn-sm" aria-label="Refresh users">
                     <RefreshCw size={13} />
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreateUserError(null);
+                      setShowAddUserModal(true);
+                    }}
+                    className="btn btn-primary btn-sm"
+                  >
+                    <UserPlus size={13} />
+                    <span>Provision Account</span>
+                  </button>
                 </div>
               </div>
 
@@ -723,6 +752,197 @@ export const AdminPanel = () => {
           )}
         </>
       )}
+
+      <Modal
+        open={showAddUserModal}
+        onClose={() => !creatingUser && setShowAddUserModal(false)}
+        title="Provision Clinical or Admin Account"
+        subtitle="System Administrator Controls"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setCreatingUser(true);
+            setCreateUserError(null);
+            try {
+              const res = await API.post('/api/auth/admin/users', newUserForm);
+              setDbUsers((prev) => [res.data, ...prev]);
+              if (newUserForm.role === 'ROLE_DOCTOR') {
+                invalidateDoctorBootstrapCache();
+              }
+              setShowAddUserModal(false);
+              setNewUserForm({
+                fullName: '',
+                email: '',
+                password: '',
+                phone: '',
+                role: 'ROLE_DOCTOR',
+                hospital: '',
+                city: 'Muzaffarpur',
+                specialty: 'General Medicine',
+                medicalLicense: '',
+                consultationFee: 600,
+              });
+            } catch (err) {
+              setCreateUserError(err.response?.data?.message || 'Unable to provision account.');
+            } finally {
+              setCreatingUser(false);
+            }
+          }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+        >
+          {createUserError && <ErrorBanner message={createUserError} />}
+
+          <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+            <div>
+              <label htmlFor="adm-role" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                Account Role *
+              </label>
+              <select
+                id="adm-role"
+                value={newUserForm.role}
+                onChange={(e) => setNewUserForm((p) => ({ ...p, role: e.target.value }))}
+              >
+                <option value="ROLE_DOCTOR">Doctor (Linked Directory)</option>
+                <option value="ROLE_HOSPITAL">Hospital Facility</option>
+                <option value="ROLE_PATIENT">Patient</option>
+                <option value="ROLE_TRIAGE_NURSE">Triage Nurse</option>
+                <option value="ROLE_ADMIN">Administrator</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="adm-name" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                Full Name *
+              </label>
+              <input
+                id="adm-name"
+                type="text"
+                required
+                value={newUserForm.fullName}
+                onChange={(e) => setNewUserForm((p) => ({ ...p, fullName: e.target.value }))}
+              />
+            </div>
+          </div>
+
+          <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+            <div>
+              <label htmlFor="adm-email" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                Email *
+              </label>
+              <input
+                id="adm-email"
+                type="email"
+                required
+                value={newUserForm.email}
+                onChange={(e) => setNewUserForm((p) => ({ ...p, email: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label htmlFor="adm-pass" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                Password *
+              </label>
+              <input
+                id="adm-pass"
+                type="password"
+                minLength={6}
+                required
+                value={newUserForm.password}
+                onChange={(e) => setNewUserForm((p) => ({ ...p, password: e.target.value }))}
+              />
+            </div>
+          </div>
+
+          <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+            <div>
+              <label htmlFor="adm-phone" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                Phone
+              </label>
+              <input
+                id="adm-phone"
+                type="tel"
+                value={newUserForm.phone}
+                onChange={(e) => setNewUserForm((p) => ({ ...p, phone: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label htmlFor="adm-lic" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                License / Reg ID
+              </label>
+              <input
+                id="adm-lic"
+                type="text"
+                value={newUserForm.medicalLicense}
+                onChange={(e) => setNewUserForm((p) => ({ ...p, medicalLicense: e.target.value }))}
+              />
+            </div>
+          </div>
+
+          {(newUserForm.role === 'ROLE_DOCTOR' || newUserForm.role === 'ROLE_HOSPITAL') && (
+            <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+              <div>
+                <label htmlFor="adm-hosp" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                  Hospital / Clinic {newUserForm.role === 'ROLE_HOSPITAL' ? '*' : ''}
+                </label>
+                <input
+                  id="adm-hosp"
+                  type="text"
+                  required={newUserForm.role === 'ROLE_HOSPITAL'}
+                  value={newUserForm.hospital}
+                  onChange={(e) => setNewUserForm((p) => ({ ...p, hospital: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label htmlFor="adm-city" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                  City
+                </label>
+                <input
+                  id="adm-city"
+                  type="text"
+                  value={newUserForm.city}
+                  onChange={(e) => setNewUserForm((p) => ({ ...p, city: e.target.value }))}
+                />
+              </div>
+            </div>
+          )}
+
+          {newUserForm.role === 'ROLE_DOCTOR' && (
+            <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
+              <div>
+                <label htmlFor="adm-spec" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                  Specialty
+                </label>
+                <input
+                  id="adm-spec"
+                  type="text"
+                  value={newUserForm.specialty}
+                  onChange={(e) => setNewUserForm((p) => ({ ...p, specialty: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label htmlFor="adm-fee" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                  OPD Fee (₹)
+                </label>
+                <input
+                  id="adm-fee"
+                  type="number"
+                  min={0}
+                  value={newUserForm.consultationFee}
+                  onChange={(e) => setNewUserForm((p) => ({ ...p, consultationFee: Number(e.target.value) }))}
+                />
+              </div>
+            </div>
+          )}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
+            <button type="button" onClick={() => setShowAddUserModal(false)} className="btn btn-secondary btn-sm">
+              Cancel
+            </button>
+            <button type="submit" disabled={creatingUser} className="btn btn-primary btn-sm">
+              {creatingUser ? 'Provisioning...' : 'Create Account'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

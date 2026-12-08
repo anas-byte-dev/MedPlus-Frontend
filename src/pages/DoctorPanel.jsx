@@ -10,12 +10,14 @@ import {
   RefreshCw,
   Download,
   AlertCircle,
+  UserCog,
 } from 'lucide-react';
 import API from '../api';
 import { useAuth } from '../context/AuthContext';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { ListSkeleton } from '../components/ui/Skeleton';
 import { EmptyState, ErrorBanner } from '../components/ui/StateDisplay';
+import { ProfileSettingsModal } from '../components/ui/ProfileSettingsModal';
 import { downloadAppointmentPdf } from '../utils/downloadPdf';
 
 export const DoctorPanel = () => {
@@ -27,6 +29,7 @@ export const DoctorPanel = () => {
   const [updatingId, setUpdatingId] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [showProfileModal, setShowProfileModal] = useState(false);
 
   const fetchDoctorAppointments = async () => {
     setLoading(true);
@@ -103,10 +106,16 @@ export const DoctorPanel = () => {
           </p>
         </div>
 
-        <button type="button" onClick={fetchDoctorAppointments} className="btn btn-secondary btn-sm">
-          <RefreshCw size={14} className={loading ? 'spin' : ''} />
-          <span>Refresh Queue</span>
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => setShowProfileModal(true)} className="btn btn-secondary btn-sm">
+            <UserCog size={14} />
+            <span>Edit OPD Details</span>
+          </button>
+          <button type="button" onClick={fetchDoctorAppointments} className="btn btn-secondary btn-sm">
+            <RefreshCw size={14} className={loading ? 'spin' : ''} />
+            <span>Refresh Queue</span>
+          </button>
+        </div>
       </div>
 
       <div
@@ -283,6 +292,8 @@ export const DoctorPanel = () => {
           </div>
         )}
       </div>
+
+      <ProfileSettingsModal open={showProfileModal} onClose={() => setShowProfileModal(false)} />
     </div>
   );
 };
