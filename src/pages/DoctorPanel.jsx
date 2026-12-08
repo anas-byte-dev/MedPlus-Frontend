@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Stethoscope,
   Calendar,
   Clock,
   Phone,
@@ -10,7 +9,6 @@ import {
   Search,
   RefreshCw,
   Download,
-  FileText,
   AlertCircle,
 } from 'lucide-react';
 import API from '../api';
@@ -79,45 +77,30 @@ export const DoctorPanel = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%' }}>
       <div
-        className="surface-card"
         style={{
-          padding: '20px 24px',
+          paddingBottom: 18,
+          borderBottom: '1px solid var(--border)',
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'center',
+          alignItems: 'flex-end',
           flexWrap: 'wrap',
           gap: 16,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div
-            style={{
-              width: 46,
-              height: 46,
-              borderRadius: 12,
-              backgroundColor: 'var(--success-light)',
-              color: 'var(--success)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <Stethoscope size={22} />
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
+            <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--success)' }}>
+              Attending Physician Console
+            </span>
+            {user?.medicalLicense && <span className="badge badge-secondary mono-code">{user.medicalLicense}</span>}
           </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <h1 style={{ fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-                {user?.fullName || 'Physician OPD Schedule'}
-              </h1>
-              <span className="badge badge-emerald">Attending Physician</span>
-              {user?.medicalLicense && <span className="badge badge-secondary">{user.medicalLicense}</span>}
-            </div>
-            <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-              Facility: <strong style={{ color: 'var(--text-main)' }}>{user?.hospital || 'Assigned Clinic'}</strong> •{' '}
-              Specialty: <strong style={{ color: 'var(--accent-blue)' }}>{user?.departmentName || 'General Medicine'}</strong>
-            </p>
-          </div>
+          <h1 className="display-heading" style={{ fontSize: 'clamp(1.5rem, 2.5vw, 1.95rem)', margin: 0 }}>
+            {user?.fullName || 'Physician OPD Schedule'}
+          </h1>
+          <p style={{ fontSize: 13.5, color: 'var(--text-muted)', margin: '4px 0 0' }}>
+            Facility: <strong style={{ color: 'var(--text-main)' }}>{user?.hospital || 'Assigned Clinic'}</strong> ·{' '}
+            Department: <strong style={{ color: 'var(--accent-blue)' }}>{user?.departmentName || 'General Medicine'}</strong>
+          </p>
         </div>
 
         <button type="button" onClick={fetchDoctorAppointments} className="btn btn-secondary btn-sm">
@@ -126,35 +109,26 @@ export const DoctorPanel = () => {
         </button>
       </div>
 
-      <div className="kpi-stats-grid">
-        <div className="surface-card" style={{ padding: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: 'var(--accent-blue-light)', color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Calendar size={20} />
-          </div>
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Total Scheduled</div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-main)' }}>{appointments.length}</div>
-          </div>
+      <div
+        className="surface-card"
+        style={{
+          padding: '14px 20px',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+          gap: 16,
+        }}
+      >
+        <div>
+          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Total Scheduled</div>
+          <div className="mono-code" style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-main)' }}>{appointments.length}</div>
         </div>
-
-        <div className="surface-card" style={{ padding: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: 'var(--success-light)', color: 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <CheckCircle2 size={20} />
-          </div>
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Confirmed Pending</div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--success)' }}>{confirmedCount}</div>
-          </div>
+        <div>
+          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Confirmed Pending</div>
+          <div className="mono-code" style={{ fontSize: 22, fontWeight: 700, color: 'var(--success)' }}>{confirmedCount}</div>
         </div>
-
-        <div className="surface-card" style={{ padding: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: 'var(--bg-muted)', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <FileText size={20} />
-          </div>
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Completed Visits</div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-main)' }}>{completedCount}</div>
-          </div>
+        <div>
+          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Completed Visits</div>
+          <div className="mono-code" style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-main)' }}>{completedCount}</div>
         </div>
       </div>
 

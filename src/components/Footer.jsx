@@ -1,5 +1,5 @@
 import React from 'react';
-import { HeartPulse, MapPin, Phone, Mail, ExternalLink, ArrowUpRight } from 'lucide-react';
+import { MapPin, Phone, Mail, ExternalLink, ArrowUpRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export const Footer = ({ setActiveTab }) => {
@@ -15,7 +15,7 @@ export const Footer = ({ setActiveTab }) => {
   return (
     <footer
       style={{
-        backgroundColor: 'var(--card-bg)',
+        backgroundColor: 'var(--bg-band)',
         borderTop: '1px solid var(--border)',
         marginTop: 'auto',
         width: '100%',
@@ -25,7 +25,7 @@ export const Footer = ({ setActiveTab }) => {
       <section style={{ padding: '36px 20px 28px' }}>
         <div
           style={{
-            maxWidth: 1240,
+            maxWidth: 1280,
             margin: '0 auto',
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
@@ -33,56 +33,40 @@ export const Footer = ({ setActiveTab }) => {
           }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 8,
-                  backgroundColor: 'var(--primary)',
-                  color: '#ffffff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <HeartPulse size={17} />
-              </div>
-              <span style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-main)' }}>MedPlus</span>
-            </div>
+            <span style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-main)' }}>MedPlus OPD</span>
             <p style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--text-muted)', margin: 0 }}>
-              Outpatient consultation scheduling and specialist directory across Muzaffarpur, Patna, and Delhi NCR.
+              Outpatient specialist scheduling and OPD pass management across regional clinics and teaching hospitals.
             </p>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-main)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-              Medical Hubs
+            <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-main)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Regional Network
             </span>
             <div style={{ fontSize: 13, display: 'flex', alignItems: 'flex-start', gap: 6 }}>
               <MapPin size={14} color="var(--accent-blue)" style={{ marginTop: 3, flexShrink: 0 }} />
-              <span>Muzaffarpur • Prasad Hospital & Specialist Clinics</span>
+              <span>Muzaffarpur — Prasad Hospital &amp; Specialist Clinics</span>
             </div>
             <div style={{ fontSize: 13, display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-              <MapPin size={14} color="var(--success)" style={{ marginTop: 3, flexShrink: 0 }} />
-              <span>Patna • AIIMS Patna, IGIMS, Medanta</span>
+              <MapPin size={14} color="var(--accent-blue)" style={{ marginTop: 3, flexShrink: 0 }} />
+              <span>Patna — AIIMS Patna, IGIMS, Medanta</span>
             </div>
             <div style={{ fontSize: 13, display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-              <MapPin size={14} color="var(--primary)" style={{ marginTop: 3, flexShrink: 0 }} />
-              <span>Delhi NCR • AIIMS New Delhi, Safdarjung Hospital</span>
+              <MapPin size={14} color="var(--accent-blue)" style={{ marginTop: 3, flexShrink: 0 }} />
+              <span>Delhi NCR — AIIMS New Delhi, Safdarjung Hospital</span>
             </div>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-main)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-              Navigation
+            <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-main)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Platform
             </span>
             <button
               type="button"
               onClick={() => handleNavClick('directory')}
               style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', color: 'var(--text-secondary)', fontSize: 13, cursor: 'pointer' }}
             >
-              Specialist Directory
+              Find Specialists
             </button>
             <button
               type="button"
@@ -97,7 +81,7 @@ export const Footer = ({ setActiveTab }) => {
                 onClick={() => handleNavClick('patient')}
                 style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', color: 'var(--text-secondary)', fontSize: 13, cursor: 'pointer' }}
               >
-                Patient Portal
+                My Appointments
               </button>
             )}
             {user && isDoctor && (
@@ -106,7 +90,7 @@ export const Footer = ({ setActiveTab }) => {
                 onClick={() => handleNavClick('doctor')}
                 style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', color: 'var(--text-secondary)', fontSize: 13, cursor: 'pointer' }}
               >
-                Physician OPD Queue
+                OPD Schedule
               </button>
             )}
             {user && isHospital && (
@@ -133,7 +117,7 @@ export const Footer = ({ setActiveTab }) => {
                 onClick={() => handleNavClick('login')}
                 style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', color: 'var(--text-secondary)', fontSize: 13, cursor: 'pointer' }}
               >
-                Sign In / Patient Registration
+                Patient Sign In &amp; Registration
               </button>
             )}
             <a
@@ -142,18 +126,18 @@ export const Footer = ({ setActiveTab }) => {
               rel="noreferrer"
               style={{ color: 'var(--text-secondary)', fontSize: 13, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 5 }}
             >
-              <span>API Docs</span>
+              <span>API Documentation</span>
               <ExternalLink size={12} />
             </a>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-main)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-              Support & Emergency
+            <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-main)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Emergency &amp; Support
             </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13 }}>
               <Phone size={14} color="var(--danger)" />
-              <span>Emergency Helpline: <strong>108 / 112</strong></span>
+              <span>Emergency Services: <strong>108 / 112</strong></span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13 }}>
               <Mail size={14} color="var(--accent-blue)" />
@@ -163,9 +147,9 @@ export const Footer = ({ setActiveTab }) => {
         </div>
       </section>
 
-      <section style={{ borderTop: '1px solid var(--border)', padding: '14px 20px', backgroundColor: 'var(--bg-muted)' }}>
-        <div style={{ maxWidth: 1240, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, fontSize: 12.5 }}>
-          <span>© 2026 MedPlus Healthcare • Built by Anas Siddiqui</span>
+      <section style={{ borderTop: '1px solid var(--border)', padding: '14px 20px', backgroundColor: 'var(--bg-main)' }}>
+        <div style={{ maxWidth: 1280, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, fontSize: 12.5 }}>
+          <span>© 2026 MedPlus Healthcare • Designed &amp; built by Anas Siddiqui</span>
           <div style={{ display: 'flex', gap: 16 }}>
             <a href="https://github.com/anas-byte-dev/" target="_blank" rel="noreferrer" style={{ color: 'var(--text-muted)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
               GitHub <ArrowUpRight size={12} />

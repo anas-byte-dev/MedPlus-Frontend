@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  HeartPulse,
   Send,
   User,
   Bot,
@@ -116,47 +115,72 @@ export const AiHealthAssistant = () => {
   };
 
   return (
-    <div style={{ maxWidth: 880, margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div
-        className="surface-card"
-        style={{
-          padding: '18px 22px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 14,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 10,
-              backgroundColor: 'var(--accent-blue-light)',
-              color: 'var(--accent-blue)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <HeartPulse size={22} />
+    <div className="assistant-split">
+      <aside className="surface-card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+            <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--accent-blue)' }}>
+              Triage Orientation
+            </span>
+            <span className={`badge ${statusInfo?.liveConnected ? 'badge-emerald' : 'badge-secondary'}`}>
+              {statusInfo?.liveConnected ? 'Gemini Active' : 'Reference Mode'}
+            </span>
           </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <h1 style={{ fontSize: 19, fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-                MedPlus Health Guidance Assistant
-              </h1>
-              <span className={`badge ${statusInfo?.liveConnected ? 'badge-emerald' : 'badge-secondary'}`}>
-                {statusInfo?.liveConnected ? 'Gemini AI Active' : 'Informational Guidance'}
-              </span>
-            </div>
-            <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '2px 0 0' }}>
-              Symptom orientation, general wellness care, and specialist department navigation.
-            </p>
+          <h1 className="display-heading" style={{ fontSize: 22, margin: '0 0 6px' }}>
+            Health Guidance Assistant
+          </h1>
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0, lineHeight: 1.5 }}>
+            Ask about symptoms, home comfort steps, or which OPD department fits your concern.
+          </p>
+        </div>
+
+        <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', marginBottom: 8 }}>
+            Common Symptom Topics
           </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {COMMON_CONCERNS.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => handleSend(item.query)}
+                disabled={loading}
+                style={{
+                  textAlign: 'left',
+                  padding: '8px 10px',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--border-subtle)',
+                  backgroundColor: 'var(--bg-band)',
+                  color: 'var(--text-main)',
+                  fontSize: 12.5,
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div
+          style={{
+            padding: '10px 12px',
+            borderRadius: 'var(--radius-sm)',
+            backgroundColor: 'var(--warning-light)',
+            border: '1px solid var(--border)',
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 8,
+            fontSize: 11.5,
+            color: 'var(--text-secondary)',
+            lineHeight: 1.45,
+          }}
+        >
+          <AlertTriangle size={15} color="var(--warning)" style={{ flexShrink: 0, marginTop: 1 }} />
+          <span>
+            <strong>Not a medical diagnosis.</strong> For chest pain, severe shortness of breath, or stroke signs, call <strong>108 / 112</strong> immediately.
+          </span>
         </div>
 
         <button
@@ -165,178 +189,143 @@ export const AiHealthAssistant = () => {
           className="btn btn-secondary btn-sm"
         >
           <RefreshCw size={13} />
-          <span>New Chat</span>
+          <span>Start New Conversation</span>
         </button>
-      </div>
+      </aside>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
-          Example Questions
-        </span>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {COMMON_CONCERNS.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={() => handleSend(item.query)}
-              disabled={loading}
-              className="btn btn-secondary btn-sm"
-              style={{ borderRadius: 999, fontSize: 12 }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+        <div
+          ref={chatContainerRef}
+          className="surface-card"
+          style={{
+            padding: '18px 16px',
+            minHeight: 420,
+            maxHeight: 540,
+            overflowY: 'auto',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 14,
+          }}
+        >
+          {messages.map((msg, index) => {
+            const isUser = msg.sender === 'user';
+            return (
+              <div
+                key={index}
+                style={{
+                  display: 'flex',
+                  gap: 10,
+                  flexDirection: isUser ? 'row-reverse' : 'row',
+                  alignItems: 'flex-start',
+                }}
+              >
+                <div
+                  style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: 'var(--radius-sm)',
+                    backgroundColor: isUser ? 'var(--primary)' : 'var(--bg-band)',
+                    border: isUser ? 'none' : '1px solid var(--border)',
+                    color: isUser ? '#ffffff' : 'var(--accent-blue)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  {isUser ? <User size={15} /> : <Bot size={15} />}
+                </div>
 
-      <div
-        ref={chatContainerRef}
-        className="surface-card"
-        style={{
-          padding: '18px 16px',
-          minHeight: 380,
-          maxHeight: 520,
-          overflowY: 'auto',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 14,
-        }}
-      >
-        {messages.map((msg, index) => {
-          const isUser = msg.sender === 'user';
-          return (
-            <div
-              key={index}
-              style={{
-                display: 'flex',
-                gap: 10,
-                flexDirection: isUser ? 'row-reverse' : 'row',
-                alignItems: 'flex-start',
-              }}
-            >
+                <div
+                  style={{
+                    maxWidth: '82%',
+                    backgroundColor: isUser ? 'var(--primary)' : 'var(--bg-band)',
+                    color: isUser ? '#ffffff' : 'var(--text-main)',
+                    padding: '12px 15px',
+                    borderRadius: 'var(--radius-md)',
+                    border: isUser ? 'none' : '1px solid var(--border)',
+                    lineHeight: 1.6,
+                    fontSize: 13.5,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 12 }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.85 }}>
+                      {isUser ? (user?.fullName || 'You') : 'Health Guidance Assistant'}
+                    </span>
+                    <span className="mono-code" style={{ fontSize: 10.5, opacity: 0.7 }}>{msg.time}</span>
+                  </div>
+                  <div style={{ whiteSpace: 'pre-line' }}>{renderMessageText(msg.text)}</div>
+                </div>
+              </div>
+            );
+          })}
+
+          {loading && (
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               <div
                 style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 8,
-                  backgroundColor: isUser ? 'var(--primary)' : 'var(--accent-blue-light)',
-                  color: isUser ? '#ffffff' : 'var(--accent-blue)',
+                  width: 30,
+                  height: 30,
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: 'var(--bg-band)',
+                  border: '1px solid var(--border)',
+                  color: 'var(--accent-blue)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  flexShrink: 0,
                 }}
               >
-                {isUser ? <User size={16} /> : <Bot size={16} />}
+                <Bot size={15} />
               </div>
-
               <div
                 style={{
-                  maxWidth: '82%',
-                  backgroundColor: isUser ? 'var(--primary)' : 'var(--bg-muted)',
-                  color: isUser ? '#ffffff' : 'var(--text-main)',
-                  padding: '12px 16px',
-                  borderRadius: 12,
-                  border: isUser ? 'none' : '1px solid var(--border)',
-                  lineHeight: 1.6,
-                  fontSize: 13.5,
+                  backgroundColor: 'var(--bg-band)',
+                  border: '1px solid var(--border)',
+                  padding: '10px 14px',
+                  borderRadius: 'var(--radius-md)',
+                  fontSize: 13,
+                  color: 'var(--text-muted)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 12 }}>
-                  <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.85 }}>
-                    {isUser ? (user?.fullName || 'You') : 'Health Guidance Assistant'}
-                  </span>
-                  <span style={{ fontSize: 10.5, opacity: 0.7 }}>{msg.time}</span>
-                </div>
-                <div style={{ whiteSpace: 'pre-line' }}>{renderMessageText(msg.text)}</div>
+                <RefreshCw size={14} className="spin" />
+                <span>Preparing guidance...</span>
               </div>
             </div>
-          );
-        })}
+          )}
+        </div>
 
-        {loading && (
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-            <div
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 8,
-                backgroundColor: 'var(--accent-blue-light)',
-                color: 'var(--accent-blue)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Bot size={16} />
-            </div>
-            <div
-              style={{
-                backgroundColor: 'var(--bg-muted)',
-                border: '1px solid var(--border)',
-                padding: '10px 16px',
-                borderRadius: 12,
-                fontSize: 13,
-                color: 'var(--text-muted)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
-              <RefreshCw size={14} className="spin" />
-              <span>Preparing guidance...</span>
-            </div>
-          </div>
-        )}
-      </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSend();
+          }}
+          className="surface-card"
+          style={{
+            display: 'flex',
+            gap: 10,
+            alignItems: 'center',
+            padding: 8,
+          }}
+        >
+          <input
+            type="text"
+            aria-label="Describe your symptoms"
+            placeholder="Describe your symptoms or ask which specialist department to visit..."
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            disabled={loading}
+            maxLength={2000}
+            style={{ border: 'none', backgroundColor: 'transparent', boxShadow: 'none' }}
+          />
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          handleSend();
-        }}
-        className="surface-card"
-        style={{
-          display: 'flex',
-          gap: 10,
-          alignItems: 'center',
-          padding: 8,
-        }}
-      >
-        <input
-          type="text"
-          aria-label="Describe your symptoms"
-          placeholder="Describe your symptoms or ask which specialist to consult..."
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          disabled={loading}
-          maxLength={2000}
-          style={{ border: 'none', backgroundColor: 'transparent', boxShadow: 'none' }}
-        />
-
-        <button type="submit" disabled={loading || !input.trim()} className="btn btn-primary btn-sm" style={{ padding: '10px 16px' }}>
-          <span>Ask</span>
-          <Send size={14} />
-        </button>
-      </form>
-
-      <div
-        style={{
-          padding: '10px 14px',
-          borderRadius: 10,
-          backgroundColor: 'var(--warning-light)',
-          border: '1px solid var(--border)',
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: 10,
-          fontSize: 12,
-          color: 'var(--text-secondary)',
-        }}
-      >
-        <AlertTriangle size={16} color="var(--warning)" style={{ flexShrink: 0, marginTop: 1 }} />
-        <span>
-          <strong>Medical Disclaimer:</strong> This assistant provides general informational guidance only and does not diagnose medical conditions or replace a licensed physician. For chest pain, sudden weakness, severe bleeding, or breathing difficulty, seek emergency care or call <strong>108 / 112</strong> immediately.
-        </span>
+          <button type="submit" disabled={loading || !input.trim()} className="btn btn-primary btn-sm" style={{ padding: '10px 16px' }}>
+            <span>Ask</span>
+            <Send size={14} />
+          </button>
+        </form>
       </div>
     </div>
   );

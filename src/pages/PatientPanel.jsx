@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Stethoscope, Calendar, Sparkles, User } from 'lucide-react';
+import { Stethoscope, Calendar, MessageSquareHeart } from 'lucide-react';
 import API from '../api';
 import { useAuth } from '../context/AuthContext';
 import { DoctorAppointments } from './DoctorAppointments';
@@ -35,45 +35,38 @@ export const PatientPanel = () => {
   }, [activeTab, user]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%' }}>
       <div
-        className="surface-card"
         style={{
-          padding: '20px 22px',
+          paddingBottom: 18,
+          borderBottom: '1px solid var(--border)',
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'center',
+          alignItems: 'flex-end',
           flexWrap: 'wrap',
           gap: 16,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div
-            style={{
-              width: 46,
-              height: 46,
-              borderRadius: 12,
-              backgroundColor: 'var(--accent-blue-light)',
-              color: 'var(--accent-blue)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <User size={22} />
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.07em',
+                color: 'var(--accent-blue)',
+              }}
+            >
+              Patient OPD Workspace
+            </span>
           </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <h1 style={{ fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-                {user?.fullName || 'Patient Portal'}
-              </h1>
-              <span className="badge badge-blue">Patient Portal</span>
-            </div>
-            <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '3px 0 0' }}>
-              Schedule specialist appointments, download OPD passes, and access symptom guidance.
-            </p>
-          </div>
+          <h1 className="display-heading" style={{ fontSize: 'clamp(1.5rem, 2.5vw, 1.95rem)', margin: 0 }}>
+            {user?.fullName || 'Patient Portal'}
+          </h1>
+          <p style={{ fontSize: 13.5, color: 'var(--text-muted)', margin: '4px 0 0' }}>
+            Book live OPD appointments, manage passes, or consult non-diagnostic health guidance.
+          </p>
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -100,8 +93,8 @@ export const PatientPanel = () => {
             onClick={() => setActiveTab('ai-assistant')}
             className={`btn btn-sm ${activeTab === 'ai-assistant' ? 'btn-primary' : 'btn-secondary'}`}
           >
-            <Sparkles size={14} />
-            <span>Health Assistant</span>
+            <MessageSquareHeart size={14} />
+            <span>Health Guidance</span>
           </button>
         </div>
       </div>

@@ -8,8 +8,9 @@ React 19 + Vite frontend for **MedPlus Specialist Healthcare & OPD**.
 ## Architecture Highlights
 
 - **Code Splitting & Lazy Loading:** Role portals (`PatientPanel`, `DoctorPanel`, `HospitalPanel`, `AdminPanel`, `AiHealthAssistant`, `Login`) and client-side `jsPDF` pass generation (`utils/downloadPdf.js`) are dynamically imported on demand.
+- **Live OPD Availability & Profile Drawer:** `DoctorProfileModal` and `BookingModal` query `/api/appointments/availability` on demand for `Asia/Kolkata` IST slot statuses and automatically refresh on HTTP `409 Conflict`.
 - **Single-Call Cached Directory:** `api.js` fetches `/api/doctors/bootstrap` once and caches the directory + filter metadata in memory for 60s; search (`useDebounce`) and filtering run instantaneously without redundant network calls.
-- **Theme System:** Supports Light, Dark, and Eye-Comfort Sepia modes via CSS custom properties in `src/index.css`.
+- **Editorial Clinical Theme System:** Warm paper & forest-teal palette (`Newsreader` + `Plus Jakarta Sans` + `JetBrains Mono`) supporting Light, Dark, and Warm modes via CSS custom properties in `src/index.css`.
 - **URL Hash Navigation:** Syncs view state with `window.location.hash` (`#/doctors`, `#/patient`, `#/doctor`, `#/hospital`, `#/admin`, `#/assistant`, `#/login`) and guards protected role views.
 
 ## Local Development

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  HeartPulse,
   LogIn,
   UserPlus,
   Mail,
@@ -170,25 +169,13 @@ export const Login = ({ onSuccess }) => {
         </div>
       ) : (
         <>
-          <div style={{ textAlign: 'center' }}>
-            <div
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 12,
-                backgroundColor: 'var(--primary)',
-                color: '#ffffff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 10px',
-              }}
-            >
-              <HeartPulse size={24} />
+          <div style={{ textAlign: 'left', borderBottom: '1px solid var(--border)', paddingBottom: 14 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--accent-blue)', marginBottom: 4 }}>
+              MedPlus Clinical Portal
             </div>
-            <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0 }}>MedPlus Portal</h1>
-            <p style={{ fontSize: 13.5, color: 'var(--text-muted)', marginTop: 4 }}>
-              Sign in to manage OPD appointments and clinical schedules
+            <h1 className="display-heading" style={{ fontSize: 26, margin: 0 }}>Sign in or register</h1>
+            <p style={{ fontSize: 13.5, color: 'var(--text-muted)', marginTop: 4, marginBottom: 0 }}>
+              Access patient OPD passes, attending physician schedules, or hospital administration.
             </p>
           </div>
 
