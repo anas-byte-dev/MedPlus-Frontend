@@ -25,5 +25,23 @@ dist-ssr
 *.sln
 *.sw?
 docs/
-CREDENTIALS_PRIVATE/
+
+### Private Credentials, Secrets & Logs (Never Commit) ###
+.env
+.env.*
+!.env.example
+*.env
+*.pem
+*.key
+*.p12
+*.jks
+*.crt
+*CREDENTIALS*
+*credentials*
+*PRIVATE*
+*private*
+*secret*
 *_CREDENTIALS*.md
+MEDPLUS_*.md
+APPOINTMENT_DOUBLE_BOOKING_FIX.md
+CREDENTIALS_PRIVATE/
