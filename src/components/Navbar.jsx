@@ -12,15 +12,27 @@ import {
   Sun,
   Moon,
   Eye,
+  BookOpen,
+  HelpCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 
 const BrandMark = () => (
-  <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-    <rect width="28" height="28" rx="6" fill="var(--primary)" />
-    <path d="M14 7V21M7 14H21" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
-  </svg>
+  <img
+    src="/favicon.svg"
+    alt="MedPlus logo"
+    width="30"
+    height="30"
+    style={{
+      width: 30,
+      height: 30,
+      borderRadius: 7,
+      objectFit: 'contain',
+      display: 'block',
+      flexShrink: 0,
+    }}
+  />
 );
 
 export const Navbar = ({ activeTab, setActiveTab }) => {
@@ -38,28 +50,38 @@ export const Navbar = ({ activeTab, setActiveTab }) => {
   const navItems = !user
     ? [
         { id: 'directory', label: 'Find Specialists', icon: Stethoscope },
+        { id: 'how-it-works', label: 'How It Works', icon: BookOpen },
+        { id: 'faq', label: 'FAQ', icon: HelpCircle },
         { id: 'ai-assistant', label: 'Health Guidance', icon: MessageSquareHeart },
       ]
     : isPatient
     ? [
         { id: 'directory', label: 'Find Specialists', icon: Stethoscope },
         { id: 'patient', label: 'My Appointments', icon: Calendar },
+        { id: 'how-it-works', label: 'How It Works', icon: BookOpen },
+        { id: 'faq', label: 'FAQ', icon: HelpCircle },
         { id: 'ai-assistant', label: 'Health Guidance', icon: MessageSquareHeart },
       ]
     : isDoctor
     ? [
         { id: 'doctor', label: 'OPD Schedule', icon: Stethoscope },
         { id: 'directory', label: 'Directory', icon: Calendar },
+        { id: 'how-it-works', label: 'How It Works', icon: BookOpen },
+        { id: 'faq', label: 'FAQ', icon: HelpCircle },
       ]
     : isHospital
     ? [
         { id: 'hospital', label: 'Hospital Operations', icon: Building2 },
         { id: 'directory', label: 'Directory', icon: Stethoscope },
+        { id: 'how-it-works', label: 'How It Works', icon: BookOpen },
+        { id: 'faq', label: 'FAQ', icon: HelpCircle },
       ]
     : isAdmin
     ? [
         { id: 'admin', label: 'Admin Console', icon: Shield },
         { id: 'directory', label: 'Directory', icon: Stethoscope },
+        { id: 'how-it-works', label: 'How It Works', icon: BookOpen },
+        { id: 'faq', label: 'FAQ', icon: HelpCircle },
       ]
     : [{ id: 'directory', label: 'Find Specialists', icon: Stethoscope }];
 

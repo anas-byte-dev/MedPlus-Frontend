@@ -15,6 +15,8 @@ import {
   XCircle,
   ShieldCheck,
   Pencil,
+  Ban,
+  Unlock,
 } from 'lucide-react';
 import API, { invalidateDoctorBootstrapCache } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -26,11 +28,20 @@ import { LocationCascadeSelect } from '../components/ui/LocationCascadeSelect';
 import { downloadAppointmentPdf } from '../utils/downloadPdf';
 
 const GEMINI_MODELS = [
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
-  'gemini-2.0-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-3.8-flash',
   'gemini-flash-latest',
 ];
+
+const USERS_PER_PAGE = 15;
+
+const formatShortDate = (iso) => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' });
+};
 
 export const AdminPanel = () => {
   const { user: currentAdmin } = useAuth();
@@ -57,10 +68,12 @@ export const AdminPanel = () => {
   const [aptStatusFilter, setAptStatusFilter] = useState('ALL');
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('ALL');
+  const [userStatusFilter, setUserStatusFilter] = useState('ALL');
+  const [userPage, setUserPage] = useState(1);
 
   const [aiStatus, setAiStatus] = useState(null);
   const [apiKeyInput, setApiKeyInput] = useState('');
-  const [selectedModel, setSelectedModel] = useState('gemini-2.5-flash');
+  const [selectedModel, setSelectedModel] = useState('gemini-3.5-flash-lite');
   const [savingKey, setSavingKey] = useState(false);
   const [testingKey, setTestingKey] = useState(false);
   const [keyFeedback, setKeyFeedback] = useState(null);
@@ -232,10 +245,37 @@ export const AdminPanel = () => {
       !q ||
       u.fullName?.toLowerCase().includes(q) ||
       u.email?.toLowerCase().includes(q) ||
-      u.phone?.includes(q);
+      u.phone?.toLowerCase().includes(q) ||
+      u.hospital?.toLowerCase().includes(q);
     const matchesRole = userRoleFilter === 'ALL' || u.role === userRoleFilter;
-    return matchesSearch && matchesRole;
+    const matchesStatus =
+      userStatusFilter === 'ALL'
+      || (userStatusFilter === 'ACTIVE' && !u.blocked)
+      || (userStatusFilter === 'BLOCKED' && Boolean(u.blocked));
+    return matchesSearch && matchesRole && matchesStatus;
   });
+
+  const totalUserPages = Math.max(1, Math.ceil(filteredDbUsers.length / USERS_PER_PAGE));
+  const safeUserPage = Math.min(userPage, totalUserPages);
+  const paginatedDbUsers = filteredDbUsers.slice(
+    (safeUserPage - 1) * USERS_PER_PAGE,
+    safeUserPage * USERS_PER_PAGE
+  );
+
+  const handleToggleUserBlocked = async (u) => {
+    setBusyKey(`user-block-${u.id}`);
+    setActionError(null);
+    try {
+      const res = await API.patch(`/api/auth/admin/users/${u.id}/status`, {
+        blocked: !u.blocked,
+      });
+      setDbUsers((prev) => prev.map((item) => (item.id === u.id ? res.data : item)));
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Unable to update user account status.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
 
   const handleToggleDoctorVerify = async (doc) => {
     setBusyKey(`verify-doc-${doc.id}`);
@@ -786,31 +826,43 @@ export const AdminPanel = () => {
                 <div>
                   <h2 style={{ fontSize: 17, fontWeight: 800, margin: 0 }}>Registered Accounts</h2>
                   <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '2px 0 0' }}>
-                    All user profiles stored in PostgreSQL.
+                    Manage roles, active/blocked status, activity timestamps, and secure password resets (passwords are strictly hashed and never displayed).
                   </p>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <div style={{ position: 'relative', width: 240 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <div style={{ position: 'relative', width: 220 }}>
                     <Search size={14} color="var(--text-dim)" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)' }} />
                     <input
                       type="search"
-                      placeholder="Filter by name or email..."
+                      placeholder="Search name, email, phone..."
                       value={userSearch}
-                      onChange={(e) => setUserSearch(e.target.value)}
+                      onChange={(e) => { setUserSearch(e.target.value); setUserPage(1); }}
                       style={{ paddingLeft: 32 }}
                     />
                   </div>
                   <select
+                    aria-label="Filter users by role"
                     value={userRoleFilter}
-                    onChange={(e) => setUserRoleFilter(e.target.value)}
-                    style={{ width: 150 }}
+                    onChange={(e) => { setUserRoleFilter(e.target.value); setUserPage(1); }}
+                    style={{ width: 140 }}
                   >
                     <option value="ALL">All Roles</option>
                     <option value="ROLE_PATIENT">Patient</option>
                     <option value="ROLE_DOCTOR">Doctor</option>
                     <option value="ROLE_HOSPITAL">Hospital</option>
+                    <option value="ROLE_TRIAGE_NURSE">Nurse</option>
                     <option value="ROLE_ADMIN">Admin</option>
+                  </select>
+                  <select
+                    aria-label="Filter users by status"
+                    value={userStatusFilter}
+                    onChange={(e) => { setUserStatusFilter(e.target.value); setUserPage(1); }}
+                    style={{ width: 130 }}
+                  >
+                    <option value="ALL">All Statuses</option>
+                    <option value="ACTIVE">Active</option>
+                    <option value="BLOCKED">Blocked</option>
                   </select>
                   <button type="button" onClick={fetchAdminData} className="btn btn-secondary btn-sm" aria-label="Refresh users">
                     <RefreshCw size={13} />
@@ -832,75 +884,130 @@ export const AdminPanel = () => {
               {filteredDbUsers.length === 0 ? (
                 <EmptyState icon={Users} title="No matching users found" />
               ) : (
-                <div style={{ overflowX: 'auto' }}>
-                  <table className="health-table">
-                    <thead>
-                      <tr>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Role</th>
-                        <th>Phone</th>
-                        <th>Facility / Department</th>
-                        <th>Admin Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredDbUsers.map((u) => {
-                        const isSelf = currentAdmin?.id && currentAdmin.id === u.id;
-                        return (
-                          <tr key={u.id}>
-                            <td style={{ fontWeight: 700 }}>{u.fullName}</td>
-                            <td><code style={{ fontSize: 12 }}>{u.email}</code></td>
-                            <td>
-                              <select
-                                aria-label={`Change role for ${u.email}`}
-                                value={u.role}
-                                disabled={isSelf || busyKey === `user-role-${u.id}`}
-                                onChange={(e) => handleAdminRoleChange(u.id, e.target.value)}
-                                style={{ width: 'auto', minWidth: 140, padding: '4px 8px', fontSize: 12 }}
-                              >
-                                <option value="ROLE_PATIENT">ROLE_PATIENT</option>
-                                <option value="ROLE_DOCTOR">ROLE_DOCTOR</option>
-                                <option value="ROLE_HOSPITAL">ROLE_HOSPITAL</option>
-                                <option value="ROLE_TRIAGE_NURSE">ROLE_TRIAGE_NURSE</option>
-                                <option value="ROLE_ADMIN">ROLE_ADMIN</option>
-                              </select>
-                            </td>
-                            <td style={{ fontSize: 12.5 }}>{u.phone || '—'}</td>
-                            <td style={{ fontSize: 12.5 }}>{u.hospital || u.departmentName || '—'}</td>
-                            <td>
-                              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditUserError(null);
-                                    setEditingUser({ ...u, newPassword: '' });
-                                  }}
-                                  className="btn btn-secondary btn-sm"
-                                  title="Edit user or reset password"
+                <>
+                  <div style={{ overflowX: 'auto' }}>
+                    <table className="health-table">
+                      <thead>
+                        <tr>
+                          <th>Name &amp; Facility</th>
+                          <th>Email &amp; Phone</th>
+                          <th>Role</th>
+                          <th>Status</th>
+                          <th>Registered / Last Login</th>
+                          <th>Admin Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {paginatedDbUsers.map((u) => {
+                          const isSelf = currentAdmin?.id && currentAdmin.id === u.id;
+                          return (
+                            <tr key={u.id}>
+                              <td>
+                                <div style={{ fontWeight: 700 }}>{u.fullName}</div>
+                                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                                  {u.hospital || u.departmentName || '—'}
+                                </div>
+                              </td>
+                              <td>
+                                <div><code style={{ fontSize: 12 }}>{u.email}</code></div>
+                                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{u.phone || '—'}</div>
+                              </td>
+                              <td>
+                                <select
+                                  aria-label={`Change role for ${u.email}`}
+                                  value={u.role}
+                                  disabled={isSelf || busyKey === `user-role-${u.id}`}
+                                  onChange={(e) => handleAdminRoleChange(u.id, e.target.value)}
+                                  style={{ width: 'auto', minWidth: 138, padding: '4px 8px', fontSize: 12 }}
                                 >
-                                  <Pencil size={13} />
-                                  <span>Edit / Reset PW</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isSelf}
-                                  onClick={() => setConfirmDelete({ type: 'user', id: u.id, label: `${u.fullName} (${u.email})` })}
-                                  className="btn btn-secondary btn-sm"
-                                  style={{ color: isSelf ? 'var(--text-dim)' : 'var(--danger)' }}
-                                  title={isSelf ? 'Active admin session cannot delete itself' : 'Remove user account'}
-                                >
-                                  <Trash2 size={13} />
-                                  <span>{isSelf ? 'Current' : 'Remove'}</span>
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                                  <option value="ROLE_PATIENT">ROLE_PATIENT</option>
+                                  <option value="ROLE_DOCTOR">ROLE_DOCTOR</option>
+                                  <option value="ROLE_HOSPITAL">ROLE_HOSPITAL</option>
+                                  <option value="ROLE_TRIAGE_NURSE">ROLE_TRIAGE_NURSE</option>
+                                  <option value="ROLE_ADMIN">ROLE_ADMIN</option>
+                                </select>
+                              </td>
+                              <td>
+                                <StatusBadge
+                                  status={u.blocked ? 'CANCELLED' : 'CONFIRMED'}
+                                  label={u.blocked ? 'Blocked' : 'Active'}
+                                />
+                              </td>
+                              <td style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                                <div>Reg: {formatShortDate(u.createdAt)}</div>
+                                <div>Last: {formatShortDate(u.lastLoginAt)}</div>
+                              </td>
+                              <td>
+                                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditUserError(null);
+                                      setEditingUser({ ...u, newPassword: '' });
+                                    }}
+                                    className="btn btn-secondary btn-sm"
+                                    title="Edit profile or reset password"
+                                  >
+                                    <Pencil size={13} />
+                                    <span>Edit / Reset PW</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isSelf || busyKey === `user-block-${u.id}`}
+                                    onClick={() => handleToggleUserBlocked(u)}
+                                    className="btn btn-secondary btn-sm"
+                                    style={{ color: isSelf ? 'var(--text-dim)' : u.blocked ? 'var(--success)' : 'var(--warning)' }}
+                                    title={isSelf ? 'Active admin session cannot block itself' : (u.blocked ? 'Unblock user account' : 'Block user account')}
+                                  >
+                                    {u.blocked ? <Unlock size={13} /> : <Ban size={13} />}
+                                    <span>{u.blocked ? 'Unblock' : 'Block'}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isSelf}
+                                    onClick={() => setConfirmDelete({ type: 'user', id: u.id, label: `${u.fullName} (${u.email})` })}
+                                    className="btn btn-secondary btn-sm"
+                                    style={{ color: isSelf ? 'var(--text-dim)' : 'var(--danger)' }}
+                                    title={isSelf ? 'Active admin session cannot delete itself' : 'Remove user account'}
+                                  >
+                                    <Trash2 size={13} />
+                                    <span>{isSelf ? 'Current' : 'Remove'}</span>
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {totalUserPages > 1 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                        Page <strong className="mono-code">{safeUserPage}</strong> of <strong className="mono-code">{totalUserPages}</strong> ({filteredDbUsers.length} matching accounts)
+                      </span>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button
+                          type="button"
+                          disabled={safeUserPage <= 1}
+                          onClick={() => setUserPage((p) => Math.max(1, p - 1))}
+                          className="btn btn-secondary btn-sm"
+                        >
+                          Previous
+                        </button>
+                        <button
+                          type="button"
+                          disabled={safeUserPage >= totalUserPages}
+                          onClick={() => setUserPage((p) => Math.min(totalUserPages, p + 1))}
+                          className="btn btn-secondary btn-sm"
+                        >
+                          Next
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}

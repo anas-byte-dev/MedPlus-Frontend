@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, MapPin, Clock, Calendar, ShieldCheck, ArrowUpRight } from 'lucide-react';
+import { Building2, MapPin, Clock, Calendar, ShieldCheck, ArrowUpRight, Star } from 'lucide-react';
 
 const getInitials = (name = '') => {
   const cleaned = name.replace(/^(Dr\.|Prof\.\s*\(Dr\.\))\s*/i, '').trim();
@@ -59,6 +59,13 @@ export const DoctorCard = ({ doctor, onViewProfile, onBook }) => {
             )}
             <span className="badge badge-blue">{doctor.specialty}</span>
             <span className="badge badge-secondary">{doctor.city}</span>
+            {doctor.rating != null && (
+              <span className="badge badge-amber" title="Specialist rating">
+                <Star size={11} fill="currentColor" aria-hidden="true" />
+                <span>{Number(doctor.rating).toFixed(1)}</span>
+                {doctor.reviewCount > 0 && <span>({doctor.reviewCount})</span>}
+              </span>
+            )}
           </div>
 
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 8px', lineHeight: 1.45 }}>

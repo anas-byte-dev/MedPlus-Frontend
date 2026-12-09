@@ -11,10 +11,15 @@ const DoctorPanel = lazy(() => import('./pages/DoctorPanel').then((m) => ({ defa
 const HospitalPanel = lazy(() => import('./pages/HospitalPanel').then((m) => ({ default: m.HospitalPanel })));
 const AdminPanel = lazy(() => import('./pages/AdminPanel').then((m) => ({ default: m.AdminPanel })));
 const AiHealthAssistant = lazy(() => import('./pages/AiHealthAssistant').then((m) => ({ default: m.AiHealthAssistant })));
+const HowItWorks = lazy(() => import('./pages/HowItWorks').then((m) => ({ default: m.HowItWorks })));
+const FaqSection = lazy(() => import('./pages/FaqSection').then((m) => ({ default: m.FaqSection })));
 const Login = lazy(() => import('./pages/Login').then((m) => ({ default: m.Login })));
 
 const HASH_TO_TAB = {
   '#/doctors': 'directory',
+  '#/hospitals': 'directory',
+  '#/how-it-works': 'how-it-works',
+  '#/faq': 'faq',
   '#/patient': 'patient',
   '#/doctor': 'doctor',
   '#/hospital': 'hospital',
@@ -25,6 +30,8 @@ const HASH_TO_TAB = {
 
 const TAB_TO_HASH = {
   directory: '#/doctors',
+  'how-it-works': '#/how-it-works',
+  faq: '#/faq',
   patient: '#/patient',
   doctor: '#/doctor',
   hospital: '#/hospital',
@@ -80,7 +87,29 @@ const AppContent = () => {
 
   const renderMain = () => {
     if (activeTab === 'directory') {
-      return <DoctorAppointments onNavigateLogin={() => setActiveTab('login')} />;
+      return (
+        <DoctorAppointments
+          onNavigateLogin={() => setActiveTab('login')}
+          onNavigateHowItWorks={() => setActiveTab('how-it-works')}
+          onNavigateFaq={() => setActiveTab('faq')}
+        />
+      );
+    }
+    if (activeTab === 'how-it-works') {
+      return (
+        <HowItWorks
+          onExploreDirectory={() => setActiveTab('directory')}
+          onOpenFaq={() => setActiveTab('faq')}
+        />
+      );
+    }
+    if (activeTab === 'faq') {
+      return (
+        <FaqSection
+          onExploreDirectory={() => setActiveTab('directory')}
+          onOpenGuide={() => setActiveTab('how-it-works')}
+        />
+      );
     }
     if (activeTab === 'ai-assistant') {
       return <AiHealthAssistant />;

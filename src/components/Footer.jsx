@@ -66,14 +66,28 @@ export const Footer = ({ setActiveTab }) => {
               onClick={() => handleNavClick('directory')}
               style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', color: 'var(--text-secondary)', fontSize: 13, cursor: 'pointer' }}
             >
-              Find Specialists
+              Find Specialists &amp; Hospitals
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick('how-it-works')}
+              style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', color: 'var(--text-secondary)', fontSize: 13, cursor: 'pointer' }}
+            >
+              How It Works
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick('faq')}
+              style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', color: 'var(--text-secondary)', fontSize: 13, cursor: 'pointer' }}
+            >
+              Help &amp; FAQ
             </button>
             <button
               type="button"
               onClick={() => handleNavClick('ai-assistant')}
               style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', color: 'var(--text-secondary)', fontSize: 13, cursor: 'pointer' }}
             >
-              Health Guidance Assistant
+              Health Guidance
             </button>
             {user && isPatient && (
               <button

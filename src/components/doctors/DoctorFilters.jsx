@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { SlidersHorizontal, RotateCcw, ChevronDown, ChevronUp, LocateFixed, Loader2 } from 'lucide-react';
 
 export const DoctorFilters = ({
+  listingMode = 'directory',
   selectedCountry,
   setSelectedCountry,
   selectedState,
@@ -12,6 +13,14 @@ export const DoctorFilters = ({
   setSelectedHospital,
   selectedSpecialty,
   setSelectedSpecialty,
+  minRating,
+  setMinRating,
+  maxFee,
+  setMaxFee,
+  minExperience,
+  setMinExperience,
+  availabilityDay,
+  setAvailabilityDay,
   sortBy,
   setSortBy,
   countries,
@@ -211,33 +220,138 @@ export const DoctorFilters = ({
         </select>
       </div>
 
-      <div>
-        <label
-          htmlFor="filter-hospital"
-          style={{
-            display: 'block',
-            fontSize: 11,
-            fontWeight: 700,
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
-            color: 'var(--text-muted)',
-            marginBottom: 6,
-          }}
-        >
-          Hospital or Clinic
-        </label>
-        <select
-          id="filter-hospital"
-          value={selectedHospital}
-          onChange={(e) => setSelectedHospital(e.target.value)}
-        >
-          <option value="">All Hospitals ({hospitals.length})</option>
-          {hospitals.map((hosp) => (
-            <option key={hosp} value={hosp}>
-              {hosp}
-            </option>
-          ))}
-        </select>
+      {listingMode !== 'hospitals' && (
+        <div>
+          <label
+            htmlFor="filter-hospital"
+            style={{
+              display: 'block',
+              fontSize: 11,
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.06em',
+              color: 'var(--text-muted)',
+              marginBottom: 6,
+            }}
+          >
+            Hospital or Clinic
+          </label>
+          <select
+            id="filter-hospital"
+            value={selectedHospital}
+            onChange={(e) => setSelectedHospital(e.target.value)}
+          >
+            <option value="">All Hospitals ({hospitals.length})</option>
+            {hospitals.map((hosp) => (
+              <option key={hosp} value={hosp}>
+                {hosp}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div>
+          <label
+            htmlFor="filter-rating"
+            style={{
+              display: 'block',
+              fontSize: 11,
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              color: 'var(--text-muted)',
+              marginBottom: 5,
+            }}
+          >
+            Min Rating
+          </label>
+          <select id="filter-rating" value={minRating} onChange={(e) => setMinRating(e.target.value)}>
+            <option value="">Any</option>
+            <option value="4.5">4.5+</option>
+            <option value="4.0">4.0+</option>
+            <option value="3.5">3.5+</option>
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor="filter-fee"
+            style={{
+              display: 'block',
+              fontSize: 11,
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              color: 'var(--text-muted)',
+              marginBottom: 5,
+            }}
+          >
+            Max Fee
+          </label>
+          <select id="filter-fee" value={maxFee} onChange={(e) => setMaxFee(e.target.value)}>
+            <option value="">Any Fee</option>
+            <option value="500">Up to ₹500</option>
+            <option value="800">Up to ₹800</option>
+            <option value="1200">Up to ₹1200</option>
+            <option value="2000">Up to ₹2000</option>
+          </select>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: listingMode !== 'hospitals' ? '1fr 1fr' : '1fr', gap: 10 }}>
+        {listingMode !== 'hospitals' && (
+          <div>
+            <label
+              htmlFor="filter-exp"
+              style={{
+                display: 'block',
+                fontSize: 11,
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                color: 'var(--text-muted)',
+                marginBottom: 5,
+              }}
+            >
+              Experience
+            </label>
+            <select id="filter-exp" value={minExperience} onChange={(e) => setMinExperience(e.target.value)}>
+              <option value="">Any</option>
+              <option value="5">5+ yrs</option>
+              <option value="10">10+ yrs</option>
+              <option value="15">15+ yrs</option>
+            </select>
+          </div>
+        )}
+
+        <div>
+          <label
+            htmlFor="filter-day"
+            style={{
+              display: 'block',
+              fontSize: 11,
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              color: 'var(--text-muted)',
+              marginBottom: 5,
+            }}
+          >
+            OPD Day
+          </label>
+          <select id="filter-day" value={availabilityDay} onChange={(e) => setAvailabilityDay(e.target.value)}>
+            <option value="">Any Day</option>
+            <option value="Mon">Monday</option>
+            <option value="Tue">Tuesday</option>
+            <option value="Wed">Wednesday</option>
+            <option value="Thu">Thursday</option>
+            <option value="Fri">Friday</option>
+            <option value="Sat">Saturday</option>
+            <option value="Sun">Sunday</option>
+          </select>
+        </div>
       </div>
 
       <div>
@@ -253,14 +367,37 @@ export const DoctorFilters = ({
             marginBottom: 6,
           }}
         >
-          Order Directory By
+          {listingMode === 'hospitals' ? 'Sort Hospitals By' : 'Sort Doctors By'}
         </label>
-        <select id="filter-sort" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-          <option value="experience">Seniority (Most Experienced)</option>
-          <option value="fee-asc">Consultation Fee: Low to High</option>
-          <option value="fee-desc">Consultation Fee: High to Low</option>
-          <option value="name">Doctor Name (A–Z)</option>
-        </select>
+        {listingMode === 'hospitals' ? (
+          <select id="filter-sort" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+            <option value="recommended">Recommended</option>
+            <option value="rating-desc">Rating: High to Low</option>
+            <option value="rating-asc">Rating: Low to High</option>
+            <option value="name">Name: A–Z</option>
+            <option value="name-desc">Name: Z–A</option>
+            <option value="fee-asc">Fee: Low to High</option>
+            <option value="fee-desc">Fee: High to Low</option>
+            <option value="reviews-desc">Most Reviewed</option>
+            <option value="reviews-asc">Least Reviewed</option>
+            <option value="recent">Recently Added</option>
+            <option value="oldest">Oldest Added</option>
+          </select>
+        ) : (
+          <select id="filter-sort" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+            <option value="recommended">Recommended</option>
+            <option value="rating-desc">Rating: High to Low</option>
+            <option value="rating-asc">Rating: Low to High</option>
+            <option value="fee-asc">Consultation Fee: Low to High</option>
+            <option value="fee-desc">Consultation Fee: High to Low</option>
+            <option value="experience">Experience: High to Low</option>
+            <option value="experience-asc">Experience: Low to High</option>
+            <option value="name">Doctor Name: A–Z</option>
+            <option value="name-desc">Doctor Name: Z–A</option>
+            <option value="reviews-desc">Most Reviewed</option>
+            <option value="recent">Recently Added</option>
+          </select>
+        )}
       </div>
 
       {hasActiveFilters && (
@@ -285,7 +422,7 @@ export const DoctorFilters = ({
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 700, fontSize: 13.5, color: 'var(--text-main)' }}>
           <SlidersHorizontal size={15} color="var(--accent-blue)" />
-          <span>Refine Specialists</span>
+          <span>{listingMode === 'hospitals' ? 'Refine Hospitals' : 'Refine Specialists'}</span>
         </div>
 
         <button
