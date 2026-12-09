@@ -17,10 +17,14 @@ import {
   Pencil,
   Ban,
   Unlock,
+  UserCog,
 } from 'lucide-react';
 import API, { invalidateDoctorBootstrapCache } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { StatusBadge } from '../components/ui/StatusBadge';
+import { AvatarBox } from '../components/ui/AvatarBox';
+import { PhotoUploadField } from '../components/ui/PhotoUploadField';
+import { ProfileSettingsModal } from '../components/ui/ProfileSettingsModal';
 import { ListSkeleton } from '../components/ui/Skeleton';
 import { EmptyState, ErrorBanner } from '../components/ui/StateDisplay';
 import { Modal } from '../components/ui/Modal';
@@ -79,6 +83,7 @@ export const AdminPanel = () => {
   const [keyFeedback, setKeyFeedback] = useState(null);
 
   const [showAddUserModal, setShowAddUserModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
   const [creatingUser, setCreatingUser] = useState(false);
   const [createUserError, setCreateUserError] = useState(null);
   const [newUserForm, setNewUserForm] = useState({
@@ -94,6 +99,7 @@ export const AdminPanel = () => {
     specialty: 'General Medicine',
     medicalLicense: '',
     consultationFee: 600,
+    avatarUrl: '',
   });
 
   const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'https://medplus-backend-brkh.onrender.com';
@@ -366,19 +372,36 @@ export const AdminPanel = () => {
           gap: 16,
         }}
       >
-        <div>
-          <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--warning)' }}>
-            Full Administrative Authority
-          </span>
-          <h1 className="display-heading" style={{ fontSize: 'clamp(1.5rem, 2.5vw, 1.95rem)', margin: '2px 0 0' }}>
-            Administration Console
-          </h1>
-          <p style={{ fontSize: 13.5, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-            Manage all hospitals, doctors, patients, user credentials, appointments, departments, and AI config.
-          </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <AvatarBox
+            src={currentAdmin?.avatarUrl}
+            name={currentAdmin?.fullName || 'Anas Admin'}
+            size={50}
+            radius="10px"
+            fontSize={18}
+          />
+          <div>
+            <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--warning)' }}>
+              Full Administrative Authority
+            </span>
+            <h1 className="display-heading" style={{ fontSize: 'clamp(1.5rem, 2.5vw, 1.95rem)', margin: '2px 0 0' }}>
+              Administration Console
+            </h1>
+            <p style={{ fontSize: 13.5, color: 'var(--text-muted)', margin: '4px 0 0' }}>
+              Manage all hospitals, doctors, patients, user credentials, appointments, departments, and AI config.
+            </p>
+          </div>
         </div>
 
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setShowProfileModal(true)}
+            className="btn btn-sm btn-secondary"
+          >
+            <UserCog size={13} />
+            <span>Profile & Photo</span>
+          </button>
           {[
             { id: 'overview', label: 'Overview' },
             { id: 'hospitals', label: `Hospitals (${hospitalGroups.length})` },
@@ -651,8 +674,13 @@ export const AdminPanel = () => {
                       <tr key={doc.id}>
                         <td style={{ fontWeight: 700, color: 'var(--text-muted)' }}>#{doc.id}</td>
                         <td>
-                          <div style={{ fontWeight: 700 }}>{doc.name}</div>
-                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{doc.qualifications}</div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <AvatarBox src={doc.imageUrl} name={doc.name} size={34} radius="7px" fontSize={12} />
+                            <div>
+                              <div style={{ fontWeight: 700 }}>{doc.name}</div>
+                              <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{doc.qualifications}</div>
+                            </div>
+                          </div>
                         </td>
                         <td><span className="badge badge-blue">{doc.specialty}</span></td>
                         <td>
@@ -903,9 +931,14 @@ export const AdminPanel = () => {
                           return (
                             <tr key={u.id}>
                               <td>
-                                <div style={{ fontWeight: 700 }}>{u.fullName}</div>
-                                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                                  {u.hospital || u.departmentName || '—'}
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                  <AvatarBox src={u.avatarUrl} name={u.fullName || u.email} size={34} radius="7px" fontSize={12} />
+                                  <div>
+                                    <div style={{ fontWeight: 700 }}>{u.fullName}</div>
+                                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                                      {u.hospital || u.departmentName || '—'}
+                                    </div>
+                                  </div>
                                 </div>
                               </td>
                               <td>
@@ -1244,7 +1277,7 @@ export const AdminPanel = () => {
             try {
               const res = await API.post('/api/auth/admin/users', newUserForm);
               setDbUsers((prev) => [res.data, ...prev]);
-              if (newUserForm.role === 'ROLE_DOCTOR') {
+              if (newUserForm.role === 'ROLE_DOCTOR' || newUserForm.role === 'ROLE_HOSPITAL') {
                 invalidateDoctorBootstrapCache();
               }
               setShowAddUserModal(false);
@@ -1255,10 +1288,13 @@ export const AdminPanel = () => {
                 phone: '',
                 role: 'ROLE_DOCTOR',
                 hospital: '',
+                country: 'India',
+                state: 'Bihar',
                 city: 'Muzaffarpur',
                 specialty: 'General Medicine',
                 medicalLicense: '',
                 consultationFee: 600,
+                avatarUrl: '',
               });
             } catch (err) {
               setCreateUserError(err.response?.data?.message || 'Unable to provision account.');
@@ -1269,6 +1305,13 @@ export const AdminPanel = () => {
           style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
         >
           {createUserError && <ErrorBanner message={createUserError} />}
+
+          <PhotoUploadField
+            value={newUserForm.avatarUrl || ''}
+            onChange={(url) => setNewUserForm((p) => ({ ...p, avatarUrl: url }))}
+            name={newUserForm.fullName || newUserForm.email}
+            label="Profile Photo (optional)"
+          />
 
           <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
             <div>
@@ -1437,10 +1480,14 @@ export const AdminPanel = () => {
                   hospital: editingUser.hospital,
                   departmentName: editingUser.departmentName,
                   medicalLicense: editingUser.medicalLicense,
+                  avatarUrl: editingUser.avatarUrl ?? '',
                   ...(editingUser.newPassword?.trim() ? { newPassword: editingUser.newPassword.trim() } : {}),
                 };
                 const res = await API.patch(`/api/auth/admin/users/${editingUser.id}`, payload);
                 setDbUsers((prev) => prev.map((u) => (u.id === editingUser.id ? res.data : u)));
+                if (editingUser.role === 'ROLE_DOCTOR' || editingUser.role === 'ROLE_HOSPITAL') {
+                  invalidateDoctorBootstrapCache();
+                }
                 setEditingUser(null);
               } catch (err) {
                 setEditUserError(err.response?.data?.message || 'Unable to update user.');
@@ -1451,6 +1498,13 @@ export const AdminPanel = () => {
             style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
           >
             {editUserError && <ErrorBanner message={editUserError} />}
+
+            <PhotoUploadField
+              value={editingUser.avatarUrl || ''}
+              onChange={(url) => setEditingUser((p) => ({ ...p, avatarUrl: url }))}
+              name={editingUser.fullName || editingUser.email}
+              label="Account Profile Photo (optional)"
+            />
 
             <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
               <div>
@@ -1575,6 +1629,12 @@ export const AdminPanel = () => {
             style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
           >
             {editDoctorError && <ErrorBanner message={editDoctorError} />}
+            <PhotoUploadField
+              value={editingDoctor.imageUrl || ''}
+              onChange={(url) => setEditingDoctor((p) => ({ ...p, imageUrl: url }))}
+              name={editingDoctor.name}
+              label="Doctor Profile Photo (optional)"
+            />
             <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
               <div>
                 <label htmlFor="aed-name" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Name *</label>
@@ -1654,6 +1714,12 @@ export const AdminPanel = () => {
           </form>
         )}
       </Modal>
+
+      <ProfileSettingsModal
+        open={showProfileModal}
+        onClose={() => setShowProfileModal(false)}
+        onSaved={() => fetchAdminData()}
+      />
     </div>
   );
 };

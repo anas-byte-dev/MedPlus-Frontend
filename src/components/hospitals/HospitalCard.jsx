@@ -1,12 +1,6 @@
 import React from 'react';
 import { Building2, MapPin, Star, Users, Stethoscope, ArrowUpRight, Calendar } from 'lucide-react';
-
-const getHospitalMonogram = (name = '') => {
-  const words = name.replace(/[^A-Za-z0-9\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return 'HC';
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return (words[0][0] + words[1][0]).toUpperCase();
-};
+import { AvatarBox } from '../ui/AvatarBox';
 
 export const HospitalCard = ({ hospital, onViewHospital, onFilterDoctors }) => {
   const locationLabel = [
@@ -22,26 +16,7 @@ export const HospitalCard = ({ hospital, onViewHospital, onFilterDoctors }) => {
   return (
     <article className="doctor-row" aria-label={hospital.name}>
       <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', minWidth: 0 }}>
-        <div
-          aria-hidden="true"
-          style={{
-            width: 48,
-            height: 48,
-            borderRadius: 'var(--radius-md)',
-            backgroundColor: 'var(--bg-muted)',
-            border: '1.5px solid var(--border)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--primary)',
-            fontFamily: 'var(--font-display)',
-            fontWeight: 700,
-            fontSize: 15,
-            flexShrink: 0,
-          }}
-        >
-          {getHospitalMonogram(hospital.name)}
-        </div>
+        <AvatarBox src={hospital.imageUrl} name={hospital.name} size={48} />
 
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 4 }}>

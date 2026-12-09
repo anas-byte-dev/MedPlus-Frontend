@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { AvatarBox } from './ui/AvatarBox';
+import { ProfileSettingsModal } from './ui/ProfileSettingsModal';
 
 const BrandMark = () => (
   <img
@@ -39,6 +41,7 @@ export const Navbar = ({ activeTab, setActiveTab }) => {
   const { user, logout, isDoctor, isHospital, isPatient, isAdmin } = useAuth();
   const { theme, setTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
 
   const handleTabClick = (tab) => {
     setActiveTab(tab);
@@ -203,14 +206,32 @@ export const Navbar = ({ activeTab, setActiveTab }) => {
 
           {user ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{ textAlign: 'right', flexDirection: 'column' }} className="desktop-only">
-                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-main)', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {user.fullName || user.email}
-                </span>
-                <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>
-                  {isDoctor ? 'Physician' : isHospital ? 'Hospital' : isAdmin ? 'Administrator' : 'Patient'}
-                </span>
-              </div>
+              <button
+                type="button"
+                onClick={() => setShowProfileModal(true)}
+                title="Open Profile & Photo Settings"
+                style={{
+                  background: 'none',
+                  border: '1.5px solid var(--border)',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '3px 8px 3px 3px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  cursor: 'pointer',
+                  backgroundColor: 'var(--bg-band)',
+                }}
+              >
+                <AvatarBox src={user.avatarUrl} name={user.fullName || user.email} size={30} radius="6px" />
+                <div style={{ textAlign: 'left', flexDirection: 'column' }} className="desktop-only">
+                  <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-main)', maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {user.fullName || user.email}
+                  </span>
+                  <span style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 600 }}>
+                    {isDoctor ? 'Physician' : isHospital ? 'Hospital' : isAdmin ? 'Administrator' : 'Patient'} · Profile
+                  </span>
+                </div>
+              </button>
               <button
                 type="button"
                 onClick={logout}
@@ -300,6 +321,8 @@ export const Navbar = ({ activeTab, setActiveTab }) => {
           )}
         </div>
       )}
+
+      <ProfileSettingsModal open={showProfileModal} onClose={() => setShowProfileModal(false)} />
     </header>
   );
 };

@@ -18,6 +18,8 @@ import {
 import API, { invalidateDoctorBootstrapCache } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { StatusBadge } from '../components/ui/StatusBadge';
+import { AvatarBox } from '../components/ui/AvatarBox';
+import { PhotoUploadField } from '../components/ui/PhotoUploadField';
 import { ListSkeleton } from '../components/ui/Skeleton';
 import { EmptyState, ErrorBanner } from '../components/ui/StateDisplay';
 import { Modal } from '../components/ui/Modal';
@@ -58,6 +60,7 @@ export const HospitalPanel = () => {
     consultationFee: 700,
     availableDays: 'Mon - Sat',
     availableTimeSlots: '10:00 AM - 02:00 PM',
+    imageUrl: '',
     loginEmail: '',
     loginPassword: '',
   });
@@ -115,6 +118,7 @@ export const HospitalPanel = () => {
           consultationFee: doctorForm.consultationFee,
           availableDays: doctorForm.availableDays,
           availableTimeSlots: doctorForm.availableTimeSlots,
+          avatarUrl: doctorForm.imageUrl || undefined,
         });
         createdDoc = res.data?.doctor;
       } else {
@@ -143,6 +147,7 @@ export const HospitalPanel = () => {
         consultationFee: 700,
         availableDays: 'Mon - Sat',
         availableTimeSlots: '10:00 AM - 02:00 PM',
+        imageUrl: '',
         loginEmail: '',
         loginPassword: '',
       });
@@ -181,6 +186,7 @@ export const HospitalPanel = () => {
         country: editingDoctor.country || 'India',
         state: editingDoctor.state || '',
         city: editingDoctor.city,
+        imageUrl: editingDoctor.imageUrl ?? '',
       });
       setDoctors((prev) => prev.map((d) => (d.id === editingDoctor.id ? res.data : d)));
       invalidateDoctorBootstrapCache();
@@ -232,16 +238,25 @@ export const HospitalPanel = () => {
           gap: 16,
         }}
       >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--accent-blue)' }}>
-              Hospital Operations Console
-            </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <AvatarBox
+            src={user?.avatarUrl}
+            name={hospitalName}
+            size={50}
+            radius="10px"
+            fontSize={18}
+          />
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--accent-blue)' }}>
+                Hospital Operations Console
+              </span>
+            </div>
+            <h1 className="display-heading" style={{ fontSize: 'clamp(1.5rem, 2.5vw, 1.95rem)', margin: 0 }}>{hospitalName}</h1>
+            <p style={{ fontSize: 13.5, color: 'var(--text-muted)', margin: '4px 0 0' }}>
+              Onboard or remove facility doctors, manage OPD consultations, and inspect clinical bed capacity.
+            </p>
           </div>
-          <h1 className="display-heading" style={{ fontSize: 'clamp(1.5rem, 2.5vw, 1.95rem)', margin: 0 }}>{hospitalName}</h1>
-          <p style={{ fontSize: 13.5, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-            Onboard or remove facility doctors, manage OPD consultations, and inspect clinical bed capacity.
-          </p>
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -333,26 +348,29 @@ export const HospitalPanel = () => {
             <div className="doctor-list-container">
               {filteredDoctors.map((doc) => (
                 <div key={doc.id} className="doctor-row">
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <h3 style={{ fontSize: 15.5, fontWeight: 700, margin: 0 }}>{doc.name}</h3>
-                      <StatusBadge status="CONFIRMED" label={doc.verified !== false ? 'Verified' : 'Pending'} />
-                      <span className="badge badge-blue">{doc.specialty}</span>
-                      {doc.qualifications && <span className="badge badge-secondary">{doc.qualifications}</span>}
-                    </div>
-                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                      {doc.designation || 'Consultant Specialist'}
-                      {doc.experienceYears ? ` · ${doc.experienceYears} years experience` : ''}
-                    </div>
-                    <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', display: 'flex', flexWrap: 'wrap', gap: '6px 16px' }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                        <Clock size={13} color="var(--text-dim)" />
-                        <span>{doc.availableDays || 'Mon - Sat'} · {doc.availableTimeSlots || 'OPD Hours'}</span>
-                      </span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                        <MapPin size={13} color="var(--text-dim)" />
-                        <span>{doc.address || doc.city}</span>
-                      </span>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, minWidth: 0 }}>
+                    <AvatarBox src={doc.imageUrl} name={doc.name} size={44} radius="8px" fontSize={15} />
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <h3 style={{ fontSize: 15.5, fontWeight: 700, margin: 0 }}>{doc.name}</h3>
+                        <StatusBadge status="CONFIRMED" label={doc.verified !== false ? 'Verified' : 'Pending'} />
+                        <span className="badge badge-blue">{doc.specialty}</span>
+                        {doc.qualifications && <span className="badge badge-secondary">{doc.qualifications}</span>}
+                      </div>
+                      <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                        {doc.designation || 'Consultant Specialist'}
+                        {doc.experienceYears ? ` · ${doc.experienceYears} years experience` : ''}
+                      </div>
+                      <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', display: 'flex', flexWrap: 'wrap', gap: '6px 16px' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                          <Clock size={13} color="var(--text-dim)" />
+                          <span>{doc.availableDays || 'Mon - Sat'} · {doc.availableTimeSlots || 'OPD Hours'}</span>
+                        </span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                          <MapPin size={13} color="var(--text-dim)" />
+                          <span>{doc.address || doc.city}</span>
+                        </span>
+                      </div>
                     </div>
                   </div>
 
@@ -538,6 +556,13 @@ export const HospitalPanel = () => {
         <form onSubmit={handleAddDoctor} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {addError && <ErrorBanner message={addError} />}
 
+          <PhotoUploadField
+            value={doctorForm.imageUrl || ''}
+            onChange={(url) => setDoctorForm((prev) => ({ ...prev, imageUrl: url }))}
+            name={doctorForm.name}
+            label="Doctor Profile Photo (optional)"
+          />
+
           <div>
             <label htmlFor="doc-name" style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
               Doctor Full Name *
@@ -693,6 +718,12 @@ export const HospitalPanel = () => {
         {editingDoctor && (
           <form onSubmit={handleSaveDoctorEdit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {editError && <ErrorBanner message={editError} />}
+            <PhotoUploadField
+              value={editingDoctor.imageUrl || ''}
+              onChange={(url) => setEditingDoctor((p) => ({ ...p, imageUrl: url }))}
+              name={editingDoctor.name}
+              label="Doctor Profile Photo (optional)"
+            />
             <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
               <div>
                 <label htmlFor="ed-doc-name" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Name *</label>

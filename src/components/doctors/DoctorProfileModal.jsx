@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import API from '../../api';
 import { Modal } from '../ui/Modal';
+import { AvatarBox } from '../ui/AvatarBox';
 
 export const getTodayIST = () =>
   new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -77,26 +78,29 @@ export const DoctorProfileModal = ({ doctor, onClose, onBookSlot }) => {
               borderBottom: '1px solid var(--border-subtle)',
             }}
           >
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-                <span className="badge badge-blue">{doctor.specialty}</span>
-                <span className="badge badge-secondary">{doctor.city}</span>
-                {doctor.verified !== false && (
-                  <span className="badge badge-emerald">
-                    <ShieldCheck size={12} />
-                    <span>Verified Physician</span>
-                  </span>
-                )}
-              </div>
-              {doctor.designation && (
-                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-main)' }}>
-                  {doctor.designation}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <AvatarBox src={doctor.imageUrl} name={doctor.name} size={56} />
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                  <span className="badge badge-blue">{doctor.specialty}</span>
+                  <span className="badge badge-secondary">{doctor.city}</span>
+                  {doctor.verified !== false && (
+                    <span className="badge badge-emerald">
+                      <ShieldCheck size={12} />
+                      <span>Verified Physician</span>
+                    </span>
+                  )}
                 </div>
-              )}
-              <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-                <Award size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-                {doctor.qualifications || 'Certified Clinical Specialist'}
-                {doctor.experienceYears ? ` · ${doctor.experienceYears} years clinical experience` : ''}
+                {doctor.designation && (
+                  <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-main)' }}>
+                    {doctor.designation}
+                  </div>
+                )}
+                <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
+                  <Award size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+                  {doctor.qualifications || 'Certified Clinical Specialist'}
+                  {doctor.experienceYears ? ` · ${doctor.experienceYears} years clinical experience` : ''}
+                </div>
               </div>
             </div>
 

@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { DoctorAppointments } from './DoctorAppointments';
 import { AiHealthAssistant } from './AiHealthAssistant';
 import { AppointmentList } from '../components/appointments/AppointmentList';
+import { AvatarBox } from '../components/ui/AvatarBox';
 import { ProfileSettingsModal } from '../components/ui/ProfileSettingsModal';
 
 export const PatientPanel = () => {
@@ -49,26 +50,35 @@ export const PatientPanel = () => {
           gap: 16,
         }}
       >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-            <span
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.07em',
-                color: 'var(--accent-blue)',
-              }}
-            >
-              Patient Desk
-            </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <AvatarBox
+            src={user?.avatarUrl}
+            name={user?.fullName || user?.email || 'Patient'}
+            size={48}
+            radius="10px"
+            fontSize={17}
+          />
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.07em',
+                  color: 'var(--accent-blue)',
+                }}
+              >
+                Patient Desk
+              </span>
+            </div>
+            <h1 className="display-heading" style={{ fontSize: 'clamp(1.5rem, 2.5vw, 1.95rem)', margin: 0 }}>
+              {user?.fullName || 'Patient Portal'}
+            </h1>
+            <p style={{ fontSize: 13.5, color: 'var(--text-muted)', margin: '4px 0 0' }}>
+              Schedule clinic visits, manage your OPD passes, or review general symptom guidance.
+            </p>
           </div>
-          <h1 className="display-heading" style={{ fontSize: 'clamp(1.5rem, 2.5vw, 1.95rem)', margin: 0 }}>
-            {user?.fullName || 'Patient Portal'}
-          </h1>
-          <p style={{ fontSize: 13.5, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-            Schedule clinic visits, manage your OPD passes, or review general symptom guidance.
-          </p>
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

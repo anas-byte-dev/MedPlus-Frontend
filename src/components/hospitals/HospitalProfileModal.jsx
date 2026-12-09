@@ -1,6 +1,7 @@
 import React from 'react';
 import { MapPin, Star, Stethoscope, Calendar, Clock, ArrowRight } from 'lucide-react';
 import { Modal } from '../ui/Modal';
+import { AvatarBox } from '../ui/AvatarBox';
 
 export const HospitalProfileModal = ({ hospital, onClose, onViewDoctor, onBookDoctor, onFilterAllDoctors }) => {
   if (!hospital) return null;
@@ -116,16 +117,19 @@ export const HospitalProfileModal = ({ hospital, onClose, onViewDoctor, onBookDo
                   backgroundColor: 'var(--bg-surface)',
                 }}
               >
-                <div style={{ minWidth: 0, flex: '1 1 260px' }}>
-                  <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--text-main)' }}>
-                    {doc.name}
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                    {doc.specialty} {doc.qualifications ? `· ${doc.qualifications}` : ''}
-                  </div>
-                  <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3 }}>
-                    <span><Calendar size={11} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 3 }} />{doc.availableDays || 'Mon – Sat'}</span>
-                    <span><Clock size={11} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 3 }} />{doc.availableTimeSlots || 'OPD Hours'}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '1 1 260px' }}>
+                  <AvatarBox src={doc.imageUrl} name={doc.name} size={38} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--text-main)' }}>
+                      {doc.name}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                      {doc.specialty} {doc.qualifications ? `· ${doc.qualifications}` : ''}
+                    </div>
+                    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3 }}>
+                      <span><Calendar size={11} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 3 }} />{doc.availableDays || 'Mon – Sat'}</span>
+                      <span><Clock size={11} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 3 }} />{doc.availableTimeSlots || 'OPD Hours'}</span>
+                    </div>
                   </div>
                 </div>
 

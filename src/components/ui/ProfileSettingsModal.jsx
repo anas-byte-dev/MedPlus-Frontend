@@ -5,9 +5,10 @@ import { useAuth } from '../../context/AuthContext';
 import { Modal } from './Modal';
 import { ErrorBanner } from './StateDisplay';
 import { LocationCascadeSelect } from './LocationCascadeSelect';
+import { PhotoUploadField } from './PhotoUploadField';
 
 export const ProfileSettingsModal = ({ open, onClose, onSaved }) => {
-  const { user, isDoctor, isHospital, updateUserLocal } = useAuth();
+  const { user, isDoctor, isHospital, isAdmin, updateUserLocal } = useAuth();
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -16,6 +17,7 @@ export const ProfileSettingsModal = ({ open, onClose, onSaved }) => {
   const [form, setForm] = useState({
     fullName: '',
     phone: '',
+    avatarUrl: '',
     hospital: '',
     medicalLicense: '',
     departmentName: '',
@@ -44,6 +46,7 @@ export const ProfileSettingsModal = ({ open, onClose, onSaved }) => {
         setForm({
           fullName: u.fullName || '',
           phone: u.phone || '',
+          avatarUrl: d.imageUrl || u.avatarUrl || '',
           hospital: d.hospital || u.hospital || '',
           medicalLicense: u.medicalLicense || '',
           departmentName: u.departmentName || '',
@@ -65,6 +68,7 @@ export const ProfileSettingsModal = ({ open, onClose, onSaved }) => {
           ...prev,
           fullName: user?.fullName || '',
           phone: user?.phone || '',
+          avatarUrl: user?.avatarUrl || '',
           hospital: user?.hospital || '',
           medicalLicense: user?.medicalLicense || '',
           departmentName: user?.departmentName || '',
@@ -82,6 +86,7 @@ export const ProfileSettingsModal = ({ open, onClose, onSaved }) => {
       const payload = {
         fullName: form.fullName,
         phone: form.phone,
+        avatarUrl: form.avatarUrl || '',
         hospital: form.hospital,
         medicalLicense: form.medicalLicense,
         departmentName: form.departmentName,
@@ -105,7 +110,7 @@ export const ProfileSettingsModal = ({ open, onClose, onSaved }) => {
       if (res.data?.user) {
         updateUserLocal(res.data.user);
       }
-      if (isDoctor) {
+      if (isDoctor || isHospital) {
         invalidateDoctorBootstrapCache();
       }
       setSuccess('Details updated successfully.');
@@ -149,6 +154,21 @@ export const ProfileSettingsModal = ({ open, onClose, onSaved }) => {
               <span>{success}</span>
             </div>
           )}
+
+          <PhotoUploadField
+            value={form.avatarUrl}
+            onChange={(nextUrl) => setForm((p) => ({ ...p, avatarUrl: nextUrl }))}
+            name={form.fullName || user?.fullName}
+            label={
+              isDoctor
+                ? 'Doctor Profile Photo'
+                : isHospital
+                ? 'Hospital / Facility Photo (optional)'
+                : isAdmin
+                ? 'Administrator Profile Photo'
+                : 'Profile Photo (optional)'
+            }
+          />
 
           <div className="modal-form-grid-2" style={{ marginBottom: 0 }}>
             <div>

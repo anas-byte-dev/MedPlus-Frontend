@@ -13,12 +13,6 @@ export const DoctorFilters = ({
   setSelectedHospital,
   selectedSpecialty,
   setSelectedSpecialty,
-  minRating,
-  setMinRating,
-  maxFee,
-  setMaxFee,
-  minExperience,
-  setMinExperience,
   availabilityDay,
   setAvailabilityDay,
   sortBy,
@@ -251,107 +245,31 @@ export const DoctorFilters = ({
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <div>
-          <label
-            htmlFor="filter-rating"
-            style={{
-              display: 'block',
-              fontSize: 11,
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              color: 'var(--text-muted)',
-              marginBottom: 5,
-            }}
-          >
-            Min Rating
-          </label>
-          <select id="filter-rating" value={minRating} onChange={(e) => setMinRating(e.target.value)}>
-            <option value="">Any</option>
-            <option value="4.5">4.5+</option>
-            <option value="4.0">4.0+</option>
-            <option value="3.5">3.5+</option>
-          </select>
-        </div>
-
-        <div>
-          <label
-            htmlFor="filter-fee"
-            style={{
-              display: 'block',
-              fontSize: 11,
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              color: 'var(--text-muted)',
-              marginBottom: 5,
-            }}
-          >
-            Max Fee
-          </label>
-          <select id="filter-fee" value={maxFee} onChange={(e) => setMaxFee(e.target.value)}>
-            <option value="">Any Fee</option>
-            <option value="500">Up to ₹500</option>
-            <option value="800">Up to ₹800</option>
-            <option value="1200">Up to ₹1200</option>
-            <option value="2000">Up to ₹2000</option>
-          </select>
-        </div>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: listingMode !== 'hospitals' ? '1fr 1fr' : '1fr', gap: 10 }}>
-        {listingMode !== 'hospitals' && (
-          <div>
-            <label
-              htmlFor="filter-exp"
-              style={{
-                display: 'block',
-                fontSize: 11,
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                color: 'var(--text-muted)',
-                marginBottom: 5,
-              }}
-            >
-              Experience
-            </label>
-            <select id="filter-exp" value={minExperience} onChange={(e) => setMinExperience(e.target.value)}>
-              <option value="">Any</option>
-              <option value="5">5+ yrs</option>
-              <option value="10">10+ yrs</option>
-              <option value="15">15+ yrs</option>
-            </select>
-          </div>
-        )}
-
-        <div>
-          <label
-            htmlFor="filter-day"
-            style={{
-              display: 'block',
-              fontSize: 11,
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              color: 'var(--text-muted)',
-              marginBottom: 5,
-            }}
-          >
-            OPD Day
-          </label>
-          <select id="filter-day" value={availabilityDay} onChange={(e) => setAvailabilityDay(e.target.value)}>
-            <option value="">Any Day</option>
-            <option value="Mon">Monday</option>
-            <option value="Tue">Tuesday</option>
-            <option value="Wed">Wednesday</option>
-            <option value="Thu">Thursday</option>
-            <option value="Fri">Friday</option>
-            <option value="Sat">Saturday</option>
-            <option value="Sun">Sunday</option>
-          </select>
-        </div>
+      <div>
+        <label
+          htmlFor="filter-day"
+          style={{
+            display: 'block',
+            fontSize: 11,
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            letterSpacing: '0.05em',
+            color: 'var(--text-muted)',
+            marginBottom: 5,
+          }}
+        >
+          OPD Day
+        </label>
+        <select id="filter-day" value={availabilityDay} onChange={(e) => setAvailabilityDay(e.target.value)}>
+          <option value="">Any Day</option>
+          <option value="Mon">Monday</option>
+          <option value="Tue">Tuesday</option>
+          <option value="Wed">Wednesday</option>
+          <option value="Thu">Thursday</option>
+          <option value="Fri">Friday</option>
+          <option value="Sat">Saturday</option>
+          <option value="Sun">Sunday</option>
+        </select>
       </div>
 
       <div>

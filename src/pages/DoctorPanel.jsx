@@ -17,6 +17,7 @@ import {
 import API from '../api';
 import { useAuth } from '../context/AuthContext';
 import { StatusBadge } from '../components/ui/StatusBadge';
+import { AvatarBox } from '../components/ui/AvatarBox';
 import { ListSkeleton } from '../components/ui/Skeleton';
 import { EmptyState, ErrorBanner } from '../components/ui/StateDisplay';
 import { ProfileSettingsModal } from '../components/ui/ProfileSettingsModal';
@@ -111,20 +112,29 @@ export const DoctorPanel = () => {
           gap: 16,
         }}
       >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--success)' }}>
-              Attending Physician Console
-            </span>
-            {user?.medicalLicense && <span className="badge badge-secondary mono-code">{user.medicalLicense}</span>}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <AvatarBox
+            src={myDoctor?.imageUrl || user?.avatarUrl}
+            name={myDoctor?.name || user?.fullName || 'Doctor'}
+            size={52}
+            radius="10px"
+            fontSize={18}
+          />
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--success)' }}>
+                Attending Physician Console
+              </span>
+              {user?.medicalLicense && <span className="badge badge-secondary mono-code">{user.medicalLicense}</span>}
+            </div>
+            <h1 className="display-heading" style={{ fontSize: 'clamp(1.5rem, 2.5vw, 1.95rem)', margin: 0 }}>
+              {user?.fullName || 'Physician OPD Schedule'}
+            </h1>
+            <p style={{ fontSize: 13.5, color: 'var(--text-muted)', margin: '4px 0 0' }}>
+              Facility: <strong style={{ color: 'var(--text-main)' }}>{user?.hospital || 'Assigned Clinic'}</strong> ·{' '}
+              Department: <strong style={{ color: 'var(--accent-blue)' }}>{user?.departmentName || 'General Medicine'}</strong>
+            </p>
           </div>
-          <h1 className="display-heading" style={{ fontSize: 'clamp(1.5rem, 2.5vw, 1.95rem)', margin: 0 }}>
-            {user?.fullName || 'Physician OPD Schedule'}
-          </h1>
-          <p style={{ fontSize: 13.5, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-            Facility: <strong style={{ color: 'var(--text-main)' }}>{user?.hospital || 'Assigned Clinic'}</strong> ·{' '}
-            Department: <strong style={{ color: 'var(--accent-blue)' }}>{user?.departmentName || 'General Medicine'}</strong>
-          </p>
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

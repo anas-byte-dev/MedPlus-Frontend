@@ -61,6 +61,7 @@ export const DoctorAppointments = ({
   const [hospitals, setHospitals] = useState([]);
   const [specialties, setSpecialties] = useState([]);
   const [cityCounts, setCityCounts] = useState({});
+  const [hospitalAvatars, setHospitalAvatars] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -69,9 +70,6 @@ export const DoctorAppointments = ({
   const [selectedCity, setSelectedCity] = useState('');
   const [selectedHospital, setSelectedHospital] = useState('');
   const [selectedSpecialty, setSelectedSpecialty] = useState('');
-  const [minRating, setMinRating] = useState('');
-  const [maxFee, setMaxFee] = useState('');
-  const [minExperience, setMinExperience] = useState('');
   const [availabilityDay, setAvailabilityDay] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedQuery = useDebounce(searchQuery, 200);
@@ -97,6 +95,7 @@ export const DoctorAppointments = ({
       setHospitals(data.hospitals || []);
       setSpecialties(data.specialties || []);
       setCityCounts(data.cityCounts || {});
+      setHospitalAvatars(data.hospitalAvatars || {});
     } catch (err) {
       console.error('Failed to load doctors directory:', err);
       setError('Unable to load the specialist directory. Please check your connection and try again.');
@@ -142,9 +141,6 @@ export const DoctorAppointments = ({
     selectedCity,
     selectedHospital,
     selectedSpecialty,
-    minRating,
-    maxFee,
-    minExperience,
     availabilityDay,
     debouncedQuery,
     sortBy,
@@ -177,9 +173,6 @@ export const DoctorAppointments = ({
 
   const filteredAndSortedDoctors = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase();
-    const minRatingVal = minRating ? Number(minRating) : null;
-    const maxFeeVal = maxFee ? Number(maxFee) : null;
-    const minExpVal = minExperience ? Number(minExperience) : null;
 
     const filtered = doctors.filter((d) => {
       if (selectedCountry && (d.country || 'India').toLowerCase() !== selectedCountry.toLowerCase()) return false;
@@ -187,9 +180,6 @@ export const DoctorAppointments = ({
       if (selectedCity && d.city?.toLowerCase() !== selectedCity.toLowerCase()) return false;
       if (selectedHospital && !d.hospital?.toLowerCase().includes(selectedHospital.toLowerCase())) return false;
       if (selectedSpecialty && !d.specialty?.toLowerCase().includes(selectedSpecialty.toLowerCase())) return false;
-      if (minRatingVal != null && (d.rating == null || Number(d.rating) < minRatingVal)) return false;
-      if (maxFeeVal != null && d.consultationFee != null && Number(d.consultationFee) > maxFeeVal) return false;
-      if (minExpVal != null && (d.experienceYears == null || Number(d.experienceYears) < minExpVal)) return false;
       if (availabilityDay && !matchesAvailabilityDay(d.availableDays, availabilityDay)) return false;
       if (q) {
         const haystack = [d.name, d.specialty, d.hospital, d.country, d.state, d.city, d.address, d.qualifications]
@@ -232,9 +222,6 @@ export const DoctorAppointments = ({
     selectedCity,
     selectedHospital,
     selectedSpecialty,
-    minRating,
-    maxFee,
-    minExperience,
     availabilityDay,
     debouncedQuery,
     sortBy,
@@ -294,6 +281,7 @@ export const DoctorAppointments = ({
 
     return Object.values(map).map((g) => ({
       name: g.name,
+      imageUrl: hospitalAvatars[g.name.toLowerCase()] || '',
       doctors: g.doctors,
       doctorCount: g.doctors.length,
       cities: Array.from(g.cities).sort(),
@@ -309,20 +297,16 @@ export const DoctorAppointments = ({
       latestCreatedAt: g.latestCreatedAt,
       earliestCreatedAt: g.earliestCreatedAt === Number.MAX_SAFE_INTEGER ? 0 : g.earliestCreatedAt,
     }));
-  }, [doctors]);
+  }, [doctors, hospitalAvatars]);
 
   const filteredAndSortedHospitals = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase();
-    const minRatingVal = minRating ? Number(minRating) : null;
-    const maxFeeVal = maxFee ? Number(maxFee) : null;
 
     const filtered = hospitalGroups.filter((h) => {
       if (selectedCountry && (h.country || 'India').toLowerCase() !== selectedCountry.toLowerCase()) return false;
       if (selectedState && (h.state || '').toLowerCase() !== selectedState.toLowerCase()) return false;
       if (selectedCity && !h.cities.some((c) => c.toLowerCase() === selectedCity.toLowerCase())) return false;
       if (selectedSpecialty && !h.specialties.some((s) => s.toLowerCase().includes(selectedSpecialty.toLowerCase()))) return false;
-      if (minRatingVal != null && (h.avgRating == null || h.avgRating < minRatingVal)) return false;
-      if (maxFeeVal != null && h.minFee > maxFeeVal) return false;
       if (availabilityDay && !h.doctors.some((d) => matchesAvailabilityDay(d.availableDays, availabilityDay))) return false;
       if (q) {
         const haystack = [h.name, h.cities.join(' '), h.state, h.country, h.specialties.join(' '), h.primaryAddress]
@@ -360,8 +344,6 @@ export const DoctorAppointments = ({
     selectedState,
     selectedCity,
     selectedSpecialty,
-    minRating,
-    maxFee,
     availabilityDay,
     debouncedQuery,
     sortBy,
@@ -372,7 +354,7 @@ export const DoctorAppointments = ({
   const displayedHospitals = filteredAndSortedHospitals.slice(0, visibleCount);
   const hasActiveFilters = Boolean(
     selectedCountry || selectedState || selectedCity || selectedHospital || selectedSpecialty
-    || minRating || maxFee || minExperience || availabilityDay || searchQuery
+    || availabilityDay || searchQuery
   );
 
   const activeFilterChips = [
@@ -381,9 +363,6 @@ export const DoctorAppointments = ({
     selectedCity && { key: 'city', label: `City: ${selectedCity}`, clear: () => setSelectedCity('') },
     selectedSpecialty && { key: 'specialty', label: `Specialty: ${selectedSpecialty}`, clear: () => setSelectedSpecialty('') },
     selectedHospital && { key: 'hospital', label: `Hospital: ${selectedHospital}`, clear: () => setSelectedHospital('') },
-    minRating && { key: 'rating', label: `Rating: ${minRating}+`, clear: () => setMinRating('') },
-    maxFee && { key: 'fee', label: `Fee <= ₹${maxFee}`, clear: () => setMaxFee('') },
-    minExperience && { key: 'exp', label: `Exp: ${minExperience}+ yrs`, clear: () => setMinExperience('') },
     availabilityDay && { key: 'day', label: `OPD Day: ${availabilityDay}`, clear: () => setAvailabilityDay('') },
     searchQuery && { key: 'search', label: `Search: "${searchQuery}"`, clear: () => setSearchQuery('') },
   ].filter(Boolean);
@@ -394,9 +373,6 @@ export const DoctorAppointments = ({
     setSelectedCity('');
     setSelectedHospital('');
     setSelectedSpecialty('');
-    setMinRating('');
-    setMaxFee('');
-    setMinExperience('');
     setAvailabilityDay('');
     setSearchQuery('');
     setSortBy('recommended');
@@ -432,12 +408,6 @@ export const DoctorAppointments = ({
         setSelectedHospital={setSelectedHospital}
         selectedSpecialty={selectedSpecialty}
         setSelectedSpecialty={setSelectedSpecialty}
-        minRating={minRating}
-        setMinRating={setMinRating}
-        maxFee={maxFee}
-        setMaxFee={setMaxFee}
-        minExperience={minExperience}
-        setMinExperience={setMinExperience}
         availabilityDay={availabilityDay}
         setAvailabilityDay={setAvailabilityDay}
         sortBy={sortBy}
@@ -549,7 +519,7 @@ export const DoctorAppointments = ({
           <EmptyState
             icon={viewMode === 'hospitals' ? Building2 : Stethoscope}
             title={viewMode === 'hospitals' ? 'No hospitals match those filters' : 'No specialists match those filters'}
-            description="Adjust your location, specialty, rating, fee, or OPD day filters to see matching records."
+            description="Adjust your location, specialty, hospital, or OPD day filters to see matching records."
             action={
               hasActiveFilters && (
                 <button type="button" onClick={handleClearFilters} className="btn btn-primary btn-sm">

@@ -1,13 +1,6 @@
 import React from 'react';
 import { Building2, MapPin, Clock, Calendar, ShieldCheck, ArrowUpRight, Star } from 'lucide-react';
-
-const getInitials = (name = '') => {
-  const cleaned = name.replace(/^(Dr\.|Prof\.\s*\(Dr\.\))\s*/i, '').trim();
-  const parts = cleaned.split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'DR';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-};
+import { AvatarBox } from '../ui/AvatarBox';
 
 export const DoctorCard = ({ doctor, onViewProfile, onBook }) => {
   const note = doctor.verificationNote || doctor.institutionalNotes;
@@ -15,26 +8,7 @@ export const DoctorCard = ({ doctor, onViewProfile, onBook }) => {
   return (
     <article className="doctor-row" aria-label={doctor.name}>
       <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', minWidth: 0 }}>
-        <div
-          aria-hidden="true"
-          style={{
-            width: 48,
-            height: 48,
-            borderRadius: 'var(--radius-md)',
-            backgroundColor: 'var(--bg-muted)',
-            border: '1px solid var(--border)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--primary)',
-            fontFamily: 'var(--font-display)',
-            fontWeight: 700,
-            fontSize: 16,
-            flexShrink: 0,
-          }}
-        >
-          {getInitials(doctor.name)}
-        </div>
+        <AvatarBox src={doctor.imageUrl} name={doctor.name} size={48} />
 
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 4 }}>
