@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   Send,
   User,
-  Bot,
+  Stethoscope,
   AlertTriangle,
   RefreshCw,
 } from 'lucide-react';
@@ -18,33 +18,114 @@ const COMMON_CONCERNS = [
   { label: 'Migraine / Headache', query: 'I have a throbbing headache on one side of my forehead sensitive to light.' },
 ];
 
-const renderMessageText = (text) => {
-  if (!text) return null;
-  const parts = text.split(/(\*\*.*?\*\*)/g);
+const renderInlineMarkdown = (line) => {
+  if (!line) return null;
+  const parts = line.split(/(\*\*.*?\*\*|\*[^*]+\*)/g);
   return parts.map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**')) {
       return <strong key={i} style={{ fontWeight: 700 }}>{part.slice(2, -2)}</strong>;
     }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return <em key={i} style={{ opacity: 0.9 }}>{part.slice(1, -1)}</em>;
+    }
     return part;
+  });
+};
+
+const renderMessageText = (text) => {
+  if (!text) return null;
+  const lines = text.split('\n');
+  return lines.map((rawLine, idx) => {
+    const line = rawLine.trim();
+    if (!line) return <div key={idx} style={{ height: 6 }} />;
+    if (line === '---') {
+      return <hr key={idx} style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '8px 0' }} />;
+    }
+    if (line.startsWith('### ')) {
+      return (
+        <div key={idx} style={{ fontSize: 14.5, fontWeight: 700, marginTop: idx > 0 ? 6 : 0, marginBottom: 4 }}>
+          {renderInlineMarkdown(line.slice(4))}
+        </div>
+      );
+    }
+    if (line.startsWith('## ')) {
+      return (
+        <div key={idx} style={{ fontSize: 15, fontWeight: 700, marginTop: idx > 0 ? 6 : 0, marginBottom: 4 }}>
+          {renderInlineMarkdown(line.slice(3))}
+        </div>
+      );
+    }
+    if (line.startsWith('- ') || line.startsWith('* ')) {
+      return (
+        <div key={idx} style={{ display: 'flex', gap: 8, paddingLeft: 4, marginBottom: 2 }}>
+          <span>•</span>
+          <span>{renderInlineMarkdown(line.slice(2))}</span>
+        </div>
+      );
+    }
+    return <div key={idx} style={{ marginBottom: 2 }}>{renderInlineMarkdown(rawLine)}</div>;
   });
 };
 
 const INITIAL_MESSAGE = () => ({
   sender: 'assistant',
   text:
-    'Hello! I am the **MedPlus Health Guidance Assistant**.\n\n'
-    + 'I can share general wellness information, help you monitor symptoms, and suggest which medical specialty to consult in the MedPlus directory.\n\n'
-    + '*Note: I am an informational AI assistant, not a licensed physician, and cannot provide medical diagnoses.*',
+    'Hello — share the symptoms, vitals, or health question you want to explore.\n\n'
+    + 'I can discuss possible causes in plain language, practical self-care and monitoring steps, tests worth asking about, and which OPD specialist fits your concern.\n\n'
+    + '*Note: Informational guidance only, not a formal diagnosis or substitute for an in-person doctor visit.*',
   time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  isWelcome: true,
 });
+
+const getHistoryStorageKey = (user) => {
+  const identity = (user?.id || user?.email || 'guest').toString().toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
+  return `medplus_ai_chat_history_${identity}`;
+};
 
 export const AiHealthAssistant = () => {
   const { user } = useAuth();
-  const [messages, setMessages] = useState([INITIAL_MESSAGE]);
+  const storageKey = getHistoryStorageKey(user);
+
+  const [messages, setMessages] = useState(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore corrupt storage
+    }
+    return [INITIAL_MESSAGE()];
+  });
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [statusInfo, setStatusInfo] = useState(null);
   const chatContainerRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setMessages(parsed);
+          return;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    setMessages([INITIAL_MESSAGE()]);
+  }, [storageKey]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(messages.slice(-50)));
+    } catch {
+      // ignore quota limits
+    }
+  }, [messages, storageKey]);
 
   useEffect(() => {
     API.get('/api/agent/config')
@@ -71,6 +152,14 @@ export const AiHealthAssistant = () => {
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
+    const priorHistory = messages
+      .filter((m) => !m.isWelcome && m.text)
+      .slice(-10)
+      .map((m) => ({
+        role: m.sender === 'user' ? 'user' : 'model',
+        content: m.text,
+      }));
+
     setMessages((prev) => [...prev, userMsg]);
     if (!textToSend) setInput('');
     setLoading(true);
@@ -79,6 +168,7 @@ export const AiHealthAssistant = () => {
       const res = await API.post('/api/agent/chat', {
         message: query,
         patientName: user?.fullName || 'Guest',
+        history: priorHistory,
       });
 
       const replyText =
@@ -120,14 +210,14 @@ export const AiHealthAssistant = () => {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
             <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--accent-blue)' }}>
-              Triage Orientation
+              Symptom &amp; Care Guide
             </span>
             <span className={`badge ${statusInfo?.liveConnected ? 'badge-emerald' : 'badge-secondary'}`}>
-              {statusInfo?.liveConnected ? 'Gemini Active' : 'Reference Mode'}
+              {statusInfo?.liveConnected ? 'Live Guidance' : 'Standard Guide'}
             </span>
           </div>
           <h1 className="display-heading" style={{ fontSize: 22, margin: '0 0 6px' }}>
-            Health Guidance Assistant
+            Clinical Guidance Desk
           </h1>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0, lineHeight: 1.5 }}>
             Ask about symptoms, home comfort steps, or which OPD department fits your concern.
@@ -185,11 +275,19 @@ export const AiHealthAssistant = () => {
 
         <button
           type="button"
-          onClick={() => setMessages([INITIAL_MESSAGE()])}
+          onClick={() => {
+            const fresh = [INITIAL_MESSAGE()];
+            setMessages(fresh);
+            try {
+              localStorage.removeItem(storageKey);
+            } catch {
+              // ignore
+            }
+          }}
           className="btn btn-secondary btn-sm"
         >
           <RefreshCw size={13} />
-          <span>Start New Conversation</span>
+          <span>Clear Chat History</span>
         </button>
       </aside>
 
@@ -233,7 +331,7 @@ export const AiHealthAssistant = () => {
                     flexShrink: 0,
                   }}
                 >
-                  {isUser ? <User size={15} /> : <Bot size={15} />}
+                  {isUser ? <User size={15} /> : <Stethoscope size={15} />}
                 </div>
 
                 <div
@@ -243,18 +341,18 @@ export const AiHealthAssistant = () => {
                     color: isUser ? '#ffffff' : 'var(--text-main)',
                     padding: '12px 15px',
                     borderRadius: 'var(--radius-md)',
-                    border: isUser ? 'none' : '1px solid var(--border)',
+                    border: isUser ? 'none' : '1.5px solid var(--border)',
                     lineHeight: 1.6,
                     fontSize: 13.5,
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 12 }}>
                     <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.85 }}>
-                      {isUser ? (user?.fullName || 'You') : 'Health Guidance Assistant'}
+                      {isUser ? (user?.fullName || 'You') : 'MedPlus Care Guide'}
                     </span>
                     <span className="mono-code" style={{ fontSize: 10.5, opacity: 0.7 }}>{msg.time}</span>
                   </div>
-                  <div style={{ whiteSpace: 'pre-line' }}>{renderMessageText(msg.text)}</div>
+                  <div style={{ lineHeight: 1.55 }}>{renderMessageText(msg.text)}</div>
                 </div>
               </div>
             );
@@ -275,7 +373,7 @@ export const AiHealthAssistant = () => {
                   justifyContent: 'center',
                 }}
               >
-                <Bot size={15} />
+                <Stethoscope size={15} />
               </div>
               <div
                 style={{

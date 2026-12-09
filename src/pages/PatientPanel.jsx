@@ -60,14 +60,14 @@ export const PatientPanel = () => {
                 color: 'var(--accent-blue)',
               }}
             >
-              Patient OPD Workspace
+              Patient Desk
             </span>
           </div>
           <h1 className="display-heading" style={{ fontSize: 'clamp(1.5rem, 2.5vw, 1.95rem)', margin: 0 }}>
             {user?.fullName || 'Patient Portal'}
           </h1>
           <p style={{ fontSize: 13.5, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-            Book live OPD appointments, manage passes, or consult non-diagnostic health guidance.
+            Schedule clinic visits, manage your OPD passes, or review general symptom guidance.
           </p>
         </div>
 

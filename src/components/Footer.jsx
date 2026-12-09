@@ -147,11 +147,11 @@ export const Footer = ({ setActiveTab }) => {
               <span className="mono-code">+91 72569 96846</span>
             </a>
             <a
-              href="mailto:support@medplus.in"
+              href="mailto:anassidd7256@gmail.com"
               style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, color: 'var(--text-secondary)', textDecoration: 'none' }}
             >
               <Mail size={14} color="var(--accent-blue)" />
-              <span>support@medplus.in</span>
+              <span>anassidd7256@gmail.com</span>
             </a>
           </div>
         </div>

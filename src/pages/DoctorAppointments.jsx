@@ -350,13 +350,13 @@ export const DoctorAppointments = ({ onNavigateLogin, onAppointmentBooked, hideC
                   marginBottom: 8,
                 }}
               >
-                Verified Outpatient & Specialist Network
+                OPD Booking &amp; Specialist Directory
               </div>
               <h1 className="display-heading" style={{ fontSize: 'clamp(1.75rem, 3vw, 2.45rem)', marginBottom: 10 }}>
-                Book verified OPD consultations with live slot confirmation.
+                Book an in-clinic OPD consultation in minutes.
               </h1>
               <p style={{ fontSize: 15, color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: 16, maxWidth: 600 }}>
-                Compare physicians across {cities.length > 0 ? cities.join(', ') : 'regional medical centers'}, inspect live consulting hours, and reserve an atomic single-holder OPD pass.
+                Browse physicians across {cities.length > 0 ? cities.join(', ') : 'our partner hospitals'}, check real-time consulting hours, and download your clinic visit pass.
               </p>
 
               <div
@@ -369,9 +369,9 @@ export const DoctorAppointments = ({ onNavigateLogin, onAppointmentBooked, hideC
                   marginBottom: 16,
                 }}
               >
-                <span>1. Select city & specialty</span>
-                <span>2. Inspect live IST slots</span>
-                <span>3. Receive printable OPD pass</span>
+                <span>1. Pick city &amp; specialty</span>
+                <span>2. Choose an open time</span>
+                <span>3. Download visit pass</span>
               </div>
 
               {quickSpecialties.length > 0 && viewMode === 'directory' && (
@@ -405,7 +405,7 @@ export const DoctorAppointments = ({ onNavigateLogin, onAppointmentBooked, hideC
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 10 }}>
                 <span style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
-                  Regional Network Coverage
+                  Clinic Network Summary
                 </span>
                 <FileCheck2 size={15} color="var(--primary)" />
               </div>
@@ -505,7 +505,7 @@ export const DoctorAppointments = ({ onNavigateLogin, onAppointmentBooked, hideC
             <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
               <ShieldAlert size={22} color="var(--accent-blue)" style={{ flexShrink: 0, marginTop: 2 }} />
               <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.55 }}>
-                To protect OPD slot integrity, please sign in or create an account (<strong>Patient</strong>, <strong>Doctor</strong>, or <strong>Hospital</strong>) before booking an appointment. You can still browse all specialists or use <strong>Track Pass</strong> without logging in.
+                Please sign in or create an account (<strong>Patient</strong>, <strong>Doctor</strong>, or <strong>Hospital</strong>) to reserve a consultation slot. You can continue browsing specialists or check an existing booking pass without signing in.
               </p>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>

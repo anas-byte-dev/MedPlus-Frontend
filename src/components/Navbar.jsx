@@ -160,15 +160,16 @@ export const Navbar = ({ activeTab, setActiveTab }) => {
                   style={{
                     padding: '4px 8px',
                     borderRadius: 6,
-                    border: 'none',
+                    border: active ? '1px solid var(--border)' : '1px solid transparent',
                     background: active ? 'var(--card-bg)' : 'transparent',
                     color: active ? 'var(--text-main)' : 'var(--text-muted)',
+                    boxShadow: active ? 'var(--shadow-xs)' : 'none',
                     cursor: 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 4,
                     fontSize: 11.5,
-                    fontWeight: 600,
+                    fontWeight: 700,
                   }}
                 >
                   <Icon size={13} />
